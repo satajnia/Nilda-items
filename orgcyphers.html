@@ -1,0 +1,1320 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cifras Orgánicas 1 al 10 · Espuma Celular Weaire-Phelan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js r128 & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 45%, #0a1f1c 0%, #040d0c 55%, #020607 100%);
+            color: #ecfdf5;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            touch-action: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* HUD Espacial Translúcido */
+        .hud-glass {
+            background: rgba(6, 20, 18, 0.72);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(52, 211, 153, 0.24);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+        }
+        /* Panel Lateral Plegable (Drawer) */
+        .drawer-panel {
+            transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+        }
+        .drawer-closed {
+            transform: translateX(115%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .drawer-open {
+            transform: translateX(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+        /* Botones Táctiles del Dock 1-10 */
+        .dock-num {
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .dock-num:active {
+            transform: scale(0.9);
+        }
+        .dock-num.active {
+            background: linear-gradient(135deg, #d1fae5 0%, #10b981 100%);
+            color: #021410;
+            font-weight: 800;
+            border-color: #a7f3d0;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.7);
+            transform: translateY(-3px) scale(1.07);
+        }
+        .dock-num.passed {
+            background: rgba(16, 185, 129, 0.16);
+            border-color: rgba(52, 211, 153, 0.42);
+            color: #a7f3d0;
+        }
+        /* Sliders ergonómicos */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+            height: 26px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #10b981;
+            cursor: pointer;
+            margin-top: -7px;
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.85);
+            border: 2px solid #ecfdf5;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: rgba(52, 211, 153, 0.22);
+            border-radius: 999px;
+        }
+        @keyframes pulseAura {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+            70% { box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        .speaking-ring {
+            animation: pulseAura 0.7s ease-out;
+        }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(16, 185, 129, 0.35); border-radius: 99px; }
+    </style>
+</head>
+<body>
+
+    <!-- LIENZO 3D AL 100% DE LA PANTALLA -->
+    <div id="canvas-container" class="fixed inset-0 w-screen h-screen z-0"></div>
+
+    <!-- ESQUINA SUPERIOR IZQUIERDA: INSIGNIA ESPACIAL DE CIFRA E INTENSIDAD VERDE -->
+    <div class="fixed top-3 left-3 sm:top-4 sm:left-4 z-10 pointer-events-none">
+        <div id="hud-badge" class="hud-glass rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 pointer-events-auto flex items-center gap-3.5">
+            <!-- Cifra Actual y Pronunciación -->
+            <div id="hud-digit-box" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex flex-col items-center justify-center text-slate-950 shadow-lg shrink-0 transition-colors duration-300" style="background: linear-gradient(135deg, #ecfdf5, #a7f3d0);">
+                <span id="hud-big-digit" class="text-2xl sm:text-3xl font-extrabold mono leading-none">1</span>
+                <span id="hud-word" class="text-[9px] uppercase font-bold tracking-wider mt-0.5">UNO</span>
+            </div>
+
+            <!-- Metadatos Compactos -->
+            <div class="min-w-0">
+                <h1 class="text-xs sm:text-sm font-bold tracking-tight text-emerald-50 truncate">
+                    Cifras Orgánicas · Weaire-Phelan
+                </h1>
+                <div class="flex items-center gap-2 mt-1">
+                    <span id="hud-green-pct" class="text-[11px] font-bold text-emerald-300 mono">10% Verde</span>
+                    <span class="text-emerald-800">•</span>
+                    <span id="hud-height-mm" class="text-[11px] text-emerald-100/80 mono">80 mm</span>
+                </div>
+                <!-- Barra óptica progresiva (10% - 100%) -->
+                <div class="w-36 sm:w-44 h-1.5 bg-slate-900/90 rounded-full overflow-hidden mt-1.5">
+                    <div id="hud-green-bar" class="h-full rounded-full transition-all duration-300" style="width: 10%; background: linear-gradient(90deg, #dcfce7, #34d399, #059669);"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ESQUINA SUPERIOR DERECHA: BOTONES FLOTANTES VR Y AJUSTES/STL -->
+    <div class="fixed top-3 right-3 sm:top-4 sm:right-4 z-20 flex items-center gap-2">
+        <button id="btn-vr-fs" class="hud-glass hover:bg-emerald-950/80 active:scale-95 transition px-3 py-2.5 sm:px-3.5 rounded-2xl text-xs font-semibold text-emerald-100 flex items-center gap-1.5" title="Modo VR (WebXR) o Pantalla Completa">
+            <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+            </svg>
+            <span class="hidden sm:inline">VR / Pantalla Completa</span>
+        </button>
+
+        <button id="btn-toggle-drawer" class="hud-glass hover:bg-emerald-950/80 active:scale-95 transition px-3.5 py-2.5 rounded-2xl text-xs font-bold text-emerald-200 border-emerald-400/40 flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+            </svg>
+            <span>Ajustes / STL</span>
+        </button>
+    </div>
+
+    <!-- PANEL TÉCNICO PLEGABLE (DRAWER - OCULTO POR DEFECTO) -->
+    <aside id="settings-drawer" class="drawer-panel drawer-closed fixed top-16 sm:top-20 right-3 sm:right-4 bottom-28 sm:bottom-24 w-[calc(100vw-1.5rem)] max-w-xs hud-glass rounded-2xl p-4 z-30 flex flex-col justify-between overflow-y-auto">
+        <div class="space-y-4">
+            <!-- Cabecera Drawer -->
+            <div class="flex items-center justify-between border-b border-emerald-500/20 pb-2.5">
+                <div>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-300">Parámetros Orgánicos & 3D</h2>
+                    <p class="text-[10px] text-emerald-100/60">Sin esquinas · Cáscara hueca</p>
+                </div>
+                <button id="btn-close-drawer" class="w-7 h-7 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-emerald-200 flex items-center justify-center text-sm font-bold">✕</button>
+            </div>
+
+            <!-- Control 1: Escala Física en mm (30mm a 100mm) -->
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <label for="slider-height" class="text-emerald-50 font-medium">Altura Física Pieza</label>
+                    <span id="val-height" class="mono text-emerald-300 font-bold">80 mm (8.0 cm)</span>
+                </div>
+                <input id="slider-height" type="range" min="30" max="100" step="5" value="80" class="w-full">
+            </div>
+
+            <!-- Control 2: Grosor de la Pared Celular (1.2mm a 3.4mm) -->
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <label for="slider-strut" class="text-emerald-50 font-medium">Grosor Pared Celular</label>
+                    <span id="val-strut" class="mono text-emerald-300 font-bold">1.8 mm</span>
+                </div>
+                <input id="slider-strut" type="range" min="1.2" max="3.4" step="0.1" value="1.8" class="w-full">
+            </div>
+
+            <!-- Control 3: Velocidad del Bucle -->
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <label for="slider-speed" class="text-emerald-50 font-medium">Ritmo Bucle (1→10)</label>
+                    <span id="val-speed" class="mono text-emerald-300 font-bold">1.9 s</span>
+                </div>
+                <input id="slider-speed" type="range" min="0.9" max="3.5" step="0.2" value="1.9" class="w-full">
+            </div>
+
+            <!-- Opciones Visuales -->
+            <div class="pt-1 border-t border-emerald-500/15 space-y-2">
+                <label class="flex items-center justify-between cursor-pointer py-1.5 px-2.5 rounded-xl bg-slate-900/75 hover:bg-slate-800/75 transition">
+                    <span class="text-xs text-emerald-50">Partículas Acuáticas / Luz</span>
+                    <input id="toggle-particles" type="checkbox" checked class="w-4 h-4 accent-emerald-400 rounded">
+                </label>
+
+                <button id="btn-reset-view" class="w-full py-2 px-3 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-emerald-800/50 text-xs font-medium text-emerald-200 transition">
+                    🎯 Centrar Cámara Espacial
+                </button>
+            </div>
+
+            <!-- Datos Técnicos de Impresión -->
+            <div class="rounded-xl bg-slate-950/90 border border-emerald-500/20 p-2.5 text-[11px] mono space-y-1">
+                <div class="flex justify-between text-slate-400">
+                    <span>Puntales Cáscara:</span>
+                    <span id="stat-struts" class="text-emerald-200 font-semibold">0</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                    <span>Peso Est. PLA / Resina:</span>
+                    <span id="stat-weight" class="text-emerald-300 font-bold">0.0 g</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                    <span>Topología:</span>
+                    <span class="text-teal-300 font-semibold">Manifold Hueca</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Botón Destacado de Exportación STL -->
+        <div class="pt-3 mt-3 border-t border-emerald-500/20">
+            <button id="btn-export-stl" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-300 via-emerald-400 to-teal-500 hover:from-emerald-200 hover:to-teal-400 text-slate-950 font-extrabold text-xs shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-2 transition active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+                <span id="stl-label">Descargar .STL (Cifra 1)</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- BARRA TÁCTIL INFERIOR (DOCK FLOTANTE ERGONÓMICO) -->
+    <div class="fixed bottom-3 left-2 right-2 sm:bottom-4 sm:left-4 sm:right-4 z-20 flex justify-center pointer-events-none">
+        <div class="hud-glass rounded-2xl p-2 sm:p-2.5 pointer-events-auto flex flex-col sm:flex-row items-center gap-2 max-w-full shadow-2xl">
+            
+            <!-- Selector Táctil del 1 al 10 -->
+            <div id="dock-numbers" class="grid grid-cols-10 gap-1 sm:gap-1.5 w-full sm:w-auto">
+                <!-- Generados dinámicamente -->
+            </div>
+
+            <!-- Separador vertical en escritorio -->
+            <div class="hidden sm:block h-8 w-[1px] bg-emerald-500/20 mx-0.5"></div>
+
+            <!-- Controles Táctiles Principales: Bucle, Voz, Corte Hueco y Flotar -->
+            <div class="grid grid-cols-4 sm:flex items-center justify-center gap-1.5 w-full sm:w-auto">
+                <button id="btn-loop" class="px-2.5 py-2 sm:py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 active:scale-95 border border-emerald-400/40 text-emerald-200 text-xs font-bold flex items-center justify-center gap-1 transition">
+                    <span id="icon-loop">🔁</span>
+                    <span id="text-loop">Bucle</span>
+                </button>
+
+                <button id="btn-voice" class="px-2.5 py-2 sm:py-2.5 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 active:scale-95 border border-teal-400/40 text-teal-200 text-xs font-bold flex items-center justify-center gap-1 transition">
+                    <span id="icon-voice">🔊</span>
+                    <span id="text-voice">Voz</span>
+                </button>
+
+                <button id="btn-cutaway" class="px-2.5 py-2 sm:py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800/90 active:scale-95 border border-slate-700 text-emerald-100 text-xs font-bold flex items-center justify-center gap-1 transition">
+                    <span>✂️</span>
+                    <span class="truncate">Corte Hueco</span>
+                </button>
+
+                <button id="btn-float" class="px-2.5 py-2 sm:py-2.5 rounded-xl bg-emerald-500/30 border-emerald-400 text-emerald-200 active:scale-95 border text-xs font-bold flex items-center justify-center gap-1 transition">
+                    <span>🌊</span>
+                    <span>Flotar</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTIFICACIÓN TOAST FLOTANTE -->
+    <div id="toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-40 hud-glass px-4 py-2 rounded-full text-xs font-semibold text-emerald-200 border-emerald-400/50 text-center pointer-events-none"></div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. ESTADO GLOBAL Y CONFIGURACIÓN ESPACIAL
+         * ============================================================================
+         */
+        const SPANISH_DIGITS = [
+            "", "uno", "dos", "tres", "cuatro", "cinco",
+            "seis", "siete", "ocho", "nueve", "diez"
+        ];
+
+        let currentDigit = 1;
+        let heightMM = 80;          // Escala física en milímetros (30 a 100 mm)
+        let strutDiameterMM = 1.8;  // Grosor de pared celular (1.2 a 3.4 mm)
+        let loopSpeedSec = 1.9;
+        let isLooping = false;
+        let loopTimer = null;
+        let voiceEnabled = true;
+        let cutawayMode = false;
+        let floatEnabled = true;
+
+        // Three.js & WebXR
+        let scene, camera, renderer, controls;
+        let floatGroup, shellGroup, innerGlowMesh, ambientParticles;
+        let clippingPlane;
+        let shellNodes = [];        // Nodos normalizados centrados en (0,0,0)
+        let shellStruts = [];       // Puntales { a: Vector3, b: Vector3, len: number }
+        let audioCtx = null;
+        let clock = new THREE.Clock();
+
+        /**
+         * ============================================================================
+         * 2. VOZ EN ESPAÑOL (WEB SPEECH API) + ARMONÍA ACUÁTICA (WEB AUDIO API)
+         * ============================================================================
+         */
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AC();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function speakAndChime(n) {
+            const badge = document.getElementById('hud-badge');
+            badge.classList.remove('speaking-ring');
+            void badge.offsetWidth;
+            badge.classList.add('speaking-ring');
+
+            if (!voiceEnabled) return;
+
+            // 1. Armónico cristalino suave
+            try {
+                ensureAudio();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                const notes = [0, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00];
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(notes[n] || 440, now);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.13, now + 0.04);
+                gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.7);
+            } catch (e) {
+                // Silenciar antes de interacción
+            }
+
+            // 2. Voz en español ("uno" .. "diez")
+            if ('speechSynthesis' in window) {
+                try {
+                    window.speechSynthesis.cancel();
+                    const utter = new SpeechSynthesisUtterance(SPANISH_DIGITS[n]);
+                    utter.lang = 'es-ES';
+                    utter.rate = 1.02;
+                    utter.pitch = 0.96 + n * 0.025;
+                    const voices = window.speechSynthesis.getVoices();
+                    const esVoice = voices.find(v => v.lang.toLowerCase().includes('es'));
+                    if (esVoice) utter.voice = esVoice;
+                    window.speechSynthesis.speak(utter);
+                } catch (err) {
+                    console.warn("SpeechSynthesis fallback:", err);
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 3. CURVAS ORGÁNICAS CONTINUAS (CATMULL-ROM SPLINES SIN ESQUINAS NI SERIFAS)
+         * ============================================================================
+         * Cada dígito del 1 al 10 se define mediante una o varias curvas suaves en 3D
+         * (con ligera modulación orgánica en profundidad Z para darle vida espacial)
+         * y un radio de tubo generoso con extremos semiesféricos (cápsulas).
+         * - El 1 es un trazo vertical fluido ligeramente arqueado, SIN barra de base.
+         * - El 10 conecta el 1 y el óvalo del 0 mediante un puente curvo integrado.
+         */
+        function getOrganicDigitSplines(digit) {
+            // Helper para convertir arrays de [x, y, z] en curvas CatmullRomCurve3 suaves
+            function makeCurve(pts, closed = false) {
+                const vecs = pts.map(p => new THREE.Vector3(p[0], p[1], p[2] || 0));
+                return new THREE.CatmullRomCurve3(vecs, closed, 'catmullrom', 0.45);
+            }
+
+            // Cada curva se muestrea densamente como cadena de cápsulas redondeadas (SDF continuo)
+            switch (digit) {
+                case 1:
+                    // Trazo orgánico fluido sin base plana ni esquinas agudas
+                    return [
+                        makeCurve([
+                            [-0.11,  0.29,  0.03],
+                            [-0.03,  0.39,  0.01],
+                            [ 0.01,  0.46,  0.00],
+                            [ 0.01,  0.15, -0.02],
+                            [ 0.00, -0.18, -0.01],
+                            [-0.01, -0.46,  0.02]
+                        ], false)
+                    ];
+
+                case 2:
+                    // Arco superior fluido que desciende en onda S orgánica sin ángulo recto inferior
+                    return [
+                        makeCurve([
+                            [-0.17,  0.30,  0.02],
+                            [-0.08,  0.44,  0.01],
+                            [ 0.09,  0.45, -0.01],
+                            [ 0.18,  0.31, -0.02],
+                            [ 0.11,  0.10,  0.00],
+                            [-0.07, -0.14,  0.02],
+                            [-0.18, -0.36,  0.01],
+                            [-0.04, -0.45, -0.01],
+                            [ 0.18, -0.43, -0.02]
+                        ], false)
+                    ];
+
+                case 3:
+                    // Doble onda orgánica continua con bucle central redondeado
+                    return [
+                        makeCurve([
+                            [-0.15,  0.36,  0.02],
+                            [ 0.02,  0.46,  0.00],
+                            [ 0.17,  0.34, -0.02],
+                            [ 0.13,  0.14, -0.01],
+                            [-0.03,  0.03,  0.01],
+                            [ 0.15, -0.09,  0.02],
+                            [ 0.19, -0.31,  0.00],
+                            [ 0.02, -0.46, -0.02],
+                            [-0.17, -0.36, -0.01]
+                        ], false)
+                    ];
+
+                case 4:
+                    // Lazo fluido continuo sin vértices angulosos
+                    return [
+                        makeCurve([
+                            [ 0.08, -0.46, -0.02],
+                            [ 0.08, -0.05,  0.00],
+                            [ 0.08,  0.36,  0.02],
+                            [ 0.02,  0.45,  0.02],
+                            [-0.09,  0.22,  0.00],
+                            [-0.20, -0.04, -0.02],
+                            [-0.15, -0.13, -0.02],
+                            [ 0.04, -0.13,  0.00],
+                            [ 0.21, -0.13,  0.02]
+                        ], false)
+                    ];
+
+                case 5:
+                    // Trazo continuo en S orgánica con panza abierta fluida
+                    return [
+                        makeCurve([
+                            [ 0.16,  0.45, -0.02],
+                            [-0.02,  0.45,  0.00],
+                            [-0.15,  0.41,  0.02],
+                            [-0.15,  0.20,  0.02],
+                            [-0.12,  0.06,  0.00],
+                            [ 0.06,  0.06, -0.01],
+                            [ 0.19, -0.11, -0.02],
+                            [ 0.16, -0.34,  0.00],
+                            [ 0.00, -0.46,  0.02],
+                            [-0.17, -0.37,  0.01]
+                        ], false)
+                    ];
+
+                case 6:
+                    // Espiral orgánica ascendente y envolvente
+                    return [
+                        makeCurve([
+                            [ 0.11,  0.45, -0.02],
+                            [-0.06,  0.36,  0.00],
+                            [-0.18,  0.10,  0.02],
+                            [-0.18, -0.22,  0.02],
+                            [-0.03, -0.45,  0.00],
+                            [ 0.16, -0.35, -0.02],
+                            [ 0.17, -0.11, -0.01],
+                            [ 0.01,  0.01,  0.01],
+                            [-0.15, -0.09,  0.02]
+                        ], false)
+                    ];
+
+                case 7:
+                    // Arco suave superior que se curva orgánicamente hacia el eje central
+                    return [
+                        makeCurve([
+                            [-0.18,  0.42,  0.02],
+                            [ 0.00,  0.46,  0.00],
+                            [ 0.16,  0.42, -0.02],
+                            [ 0.12,  0.22, -0.01],
+                            [ 0.01, -0.05,  0.01],
+                            [-0.07, -0.30,  0.02],
+                            [-0.10, -0.46,  0.01]
+                        ], false)
+                    ];
+
+                case 8:
+                    // Lemniscata / infinito orgánico continuo sin cortes
+                    return [
+                        makeCurve([
+                            [ 0.00,  0.03,  0.02],
+                            [ 0.15,  0.16,  0.01],
+                            [ 0.14,  0.36, -0.01],
+                            [ 0.00,  0.46, -0.02],
+                            [-0.14,  0.36, -0.01],
+                            [-0.15,  0.16,  0.01],
+                            [ 0.00,  0.03,  0.02],
+                            [ 0.17, -0.13, -0.02],
+                            [ 0.17, -0.35, -0.01],
+                            [ 0.00, -0.46,  0.01],
+                            [-0.17, -0.35,  0.02],
+                            [-0.17, -0.13,  0.00]
+                        ], true)
+                    ];
+
+                case 9:
+                    // Espiral inversa fluida
+                    return [
+                        makeCurve([
+                            [-0.11, -0.45,  0.02],
+                            [ 0.06, -0.36,  0.00],
+                            [ 0.18, -0.10, -0.02],
+                            [ 0.18,  0.22, -0.02],
+                            [ 0.03,  0.45,  0.00],
+                            [-0.16,  0.35,  0.02],
+                            [-0.17,  0.11,  0.01],
+                            [-0.01, -0.01, -0.01],
+                            [ 0.15,  0.09, -0.02]
+                        ], false)
+                    ];
+
+                case 10:
+                default:
+                    // El "1" orgánico + óvalo fluido del "0" + puente orgánico curvo integrado
+                    // que une ambos en una única escultura continua flotante
+                    return [
+                        // Trazo del 1 fluido
+                        makeCurve([
+                            [-0.36,  0.28,  0.02],
+                            [-0.28,  0.39,  0.01],
+                            [-0.24,  0.45,  0.00],
+                            [-0.24,  0.12, -0.01],
+                            [-0.24, -0.20,  0.00],
+                            [-0.24, -0.45,  0.02]
+                        ], false),
+                        // Puente orgánico curvo inferior que enlaza el 1 con el 0
+                        makeCurve([
+                            [-0.24, -0.28,  0.01],
+                            [-0.12, -0.34, -0.02],
+                            [ 0.01, -0.28,  0.01]
+                        ], false),
+                        // Óvalo orgánico cerrado del 0
+                        makeCurve([
+                            [ 0.19,  0.46,  0.00],
+                            [ 0.36,  0.32, -0.02],
+                            [ 0.38,  0.00,  0.00],
+                            [ 0.36, -0.32,  0.02],
+                            [ 0.19, -0.46,  0.00],
+                            [ 0.02, -0.32, -0.02],
+                            [ 0.00,  0.00,  0.00],
+                            [ 0.02,  0.32,  0.02]
+                        ], true)
+                    ];
+            }
+        }
+
+        /**
+         * Construye un evaluador SDF 3D completamente redondeado (unión suave de cápsulas)
+         * a partir de las curvas spline del dígito.
+         */
+        function createSmoothOrganicSDF(digit) {
+            const curves = getOrganicDigitSplines(digit);
+            const tubeRadius = digit === 10 ? 0.135 : 0.155; // Radio grueso y orgánico para permitir cavidad hueca
+            const segments = [];
+
+            curves.forEach(curve => {
+                const steps = 44;
+                const pts = curve.getSpacedPoints(steps);
+                for (let i = 0; i < pts.length - 1; i++) {
+                    segments.push({ a: pts[i], b: pts[i + 1] });
+                }
+            });
+
+            // Distancia de punto P a segmento AB
+            function distToSegment(px, py, pz, a, b) {
+                const pax = px - a.x, pay = py - a.y, paz = pz - a.z;
+                const bax = b.x - a.x, bay = b.y - a.y, baz = b.z - a.z;
+                const lenSq = bax * bax + bay * bay + baz * baz;
+                const h = lenSq > 0 ? Math.max(0, Math.min(1, (pax * bax + pay * bay + paz * baz) / lenSq)) : 0;
+                const dx = pax - bax * h;
+                const dy = pay - bay * h;
+                const dz = paz - baz * h;
+                return Math.sqrt(dx * dx + dy * dy + dz * dz);
+            }
+
+            return {
+                curves,
+                tubeRadius,
+                sdf: function(x, y, z) {
+                    let minDist = Infinity;
+                    for (let i = 0; i < segments.length; i++) {
+                        const d = distToSegment(x, y, z, segments[i].a, segments[i].b);
+                        if (d < minDist) minDist = d;
+                    }
+                    // Distancia con signo al tubo redondeado (<= 0 dentro, > 0 fuera)
+                    return minDist - tubeRadius;
+                }
+            };
+        }
+
+        /**
+         * ============================================================================
+         * 4. GENERADOR DE CÁSCARA EXTERIOR HUECA WEAIRE-PHELAN (SIN RELLENO INTERNO)
+         * ============================================================================
+         */
+        function buildOrganicWeairePhelanShell(digit) {
+            const { sdf, tubeRadius } = createSmoothOrganicSDF(digit);
+
+            const cellA = 0.105;                 // Escala de celda Weaire-Phelan
+            const shellThickness = cellA * 0.88;  // Solo pared exterior (núcleo hueco)
+
+            // 8 posiciones de la celda unidad Weaire-Phelan (simetría Pm-3n)
+            const wpOffsets = [
+                [0.0, 0.0, 0.0],
+                [0.5, 0.5, 0.5],
+                [0.25, 0.5, 0.0], [0.75, 0.5, 0.0],
+                [0.0, 0.25, 0.5], [0.0, 0.75, 0.5],
+                [0.5, 0.0, 0.25], [0.5, 0.0, 0.75]
+            ];
+
+            const boundX = digit === 10 ? 0.58 : 0.38;
+            const boundY = 0.65;
+            const boundZ = 0.24;
+
+            // Generar semillas de Voronoi Weaire-Phelan en torno a la cáscara
+            const seeds = [];
+            for (let ix = Math.floor(-boundX / cellA) - 1; ix <= Math.ceil(boundX / cellA) + 1; ix++) {
+                for (let iy = Math.floor(-boundY / cellA) - 1; iy <= Math.ceil(boundY / cellA) + 1; iy++) {
+                    for (let iz = Math.floor(-boundZ / cellA) - 1; iz <= Math.ceil(boundZ / cellA) + 1; iz++) {
+                        for (let k = 0; k < wpOffsets.length; k++) {
+                            const [ox, oy, oz] = wpOffsets[k];
+                            const sx = (ix + ox) * cellA;
+                            const sy = (iy + oy) * cellA;
+                            const sz = (iz + oz) * cellA;
+                            const d = sdf(sx, sy, sz);
+                            if (d <= cellA * 1.25 && d >= -(shellThickness + cellA * 1.25)) {
+                                seeds.push(new THREE.Vector3(sx, sy, sz));
+                            }
+                        }
+                    }
+                }
+            }
+
+            const nodes = [];
+            const nodeMap = new Map();
+
+            function addNode(pt) {
+                const d = sdf(pt.x, pt.y, pt.z);
+                // Restringir estrictamente a la pared perimetral hueca:
+                // d <= 0.004 (dentro de la superficie) y d >= -shellThickness (fuera del núcleo hueco)
+                if (d > 0.004 || d < -shellThickness) return -1;
+
+                const qx = Math.round(pt.x / (cellA * 0.21));
+                const qy = Math.round(pt.y / (cellA * 0.21));
+                const qz = Math.round(pt.z / (cellA * 0.21));
+                const key = `${qx},${qy},${qz}`;
+
+                if (nodeMap.has(key)) return nodeMap.get(key);
+                const idx = nodes.length;
+                nodes.push(pt.clone());
+                nodeMap.set(key, idx);
+                return idx;
+            }
+
+            // Extraer aristas triples de Plateau de la espuma Weaire-Phelan
+            const step = cellA * 0.24;
+            for (let x = -boundX; x <= boundX; x += step) {
+                for (let y = -boundY; y <= boundY; y += step) {
+                    for (let z = -boundZ; z <= boundZ; z += step) {
+                        const d = sdf(x, y, z);
+                        if (d > 0.01 || d < -shellThickness) continue;
+
+                        let d1 = Infinity, d2 = Infinity, d3 = Infinity;
+                        let s1 = null, s2 = null, s3 = null;
+
+                        for (let s = 0; s < seeds.length; s++) {
+                            const seed = seeds[s];
+                            const dx = x - seed.x, dy = y - seed.y, dz = z - seed.z;
+                            const distSq = dx * dx + dy * dy + dz * dz;
+                            if (distSq < d1) {
+                                d3 = d2; s3 = s2;
+                                d2 = d1; s2 = s1;
+                                d1 = distSq; s1 = seed;
+                            } else if (distSq < d2) {
+                                d3 = d2; s3 = s2;
+                                d2 = distSq; s2 = seed;
+                            } else if (distSq < d3) {
+                                d3 = distSq; s3 = seed;
+                            }
+                        }
+
+                        if (s1 && s2 && s3) {
+                            const r1 = Math.sqrt(d1), r2 = Math.sqrt(d2), r3 = Math.sqrt(d3);
+                            if (Math.abs(r2 - r1) < step * 0.56 && Math.abs(r3 - r2) < step * 0.66) {
+                                const pos = new THREE.Vector3(
+                                    x * 0.64 + ((s1.x + s2.x + s3.x) / 3) * 0.36,
+                                    y * 0.64 + ((s1.y + s2.y + s3.y) / 3) * 0.36,
+                                    z * 0.64 + ((s1.z + s2.z + s3.z) / 3) * 0.36
+                                );
+                                addNode(pos);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Conectar nodos vecinos formando las celdas poliédricas de la cáscara
+            const struts = [];
+            const minLen = cellA * 0.20;
+            const maxLen = cellA * 0.76;
+
+            for (let i = 0; i < nodes.length; i++) {
+                const a = nodes[i];
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const b = nodes[j];
+                    const dist = a.distanceTo(b);
+                    if (dist >= minLen && dist <= maxLen) {
+                        const midX = (a.x + b.x) * 0.5;
+                        const midY = (a.y + b.y) * 0.5;
+                        const midZ = (a.z + b.z) * 0.5;
+                        const dMid = sdf(midX, midY, midZ);
+                        if (dMid <= 0.008 && dMid >= -shellThickness * 1.05) {
+                            struts.push({ a, b, len: dist });
+                        }
+                    }
+                }
+            }
+
+            shellNodes = nodes;
+            shellStruts = struts;
+        }
+
+        /**
+         * ============================================================================
+         * 5. RENDERIZADO 3D ORGÁNICO, CLIPPING PLANE Y PROGRESIÓN VERDE (10% - 100%)
+         * ============================================================================
+         */
+        function rebuild3DMesh() {
+            while (shellGroup.children.length > 0) {
+                const child = shellGroup.children[0];
+                if (child.geometry) child.geometry.dispose();
+                if (child.material) child.material.dispose();
+                shellGroup.remove(child);
+            }
+
+            // Escala visual centrada en el espacio (altura = heightMM / 10 unidades)
+            const visualScale = heightMM / 10.0;
+            const strutRadius = (strutDiameterMM * 0.5) / 10.0;
+
+            // Progresión cromática verde del 10% (1) al 100% (10)
+            const t = (currentDigit - 1) / 9; // 0.0 -> 1.0
+            const pct = currentDigit * 10;
+
+            const greenColor = new THREE.Color().setHSL(
+                0.40 + t * 0.03,     // Verde esmeralda acuático
+                0.46 + t * 0.50,     // Saturación: 46% -> 96%
+                0.90 - t * 0.54      // Luminosidad: 90% (súper claro translúcido) -> 36% (profundo)
+            );
+
+            const opacityVal = 0.36 + (currentDigit / 10) * 0.64; // 0.42 en 1 -> 1.00 en 10
+
+            // Plano de corte longitudinal interactivo (se activa con el botón "Corte Hueco")
+            const activePlanes = cutawayMode ? [clippingPlane] : [];
+
+            const mat = new THREE.MeshPhysicalMaterial({
+                color: greenColor,
+                emissive: greenColor.clone().multiplyScalar(0.26),
+                roughness: 0.22,
+                metalness: 0.05,
+                transmission: Math.max(0.0, 0.48 * (1 - t)),
+                transparent: currentDigit < 10,
+                opacity: opacityVal,
+                clearcoat: 0.55,
+                clearcoatRoughness: 0.18,
+                clippingPlanes: activePlanes,
+                clipShadows: true
+            });
+
+            // 1. Puntales tubulares de la espuma Weaire-Phelan
+            if (shellStruts.length > 0) {
+                const cylGeo = new THREE.CylinderGeometry(strutRadius, strutRadius, 1, 7, 1);
+                const instStruts = new THREE.InstancedMesh(cylGeo, mat, shellStruts.length);
+
+                const dummy = new THREE.Object3D();
+                const up = new THREE.Vector3(0, 1, 0);
+                const dir = new THREE.Vector3();
+                const pA = new THREE.Vector3();
+                const pB = new THREE.Vector3();
+
+                for (let i = 0; i < shellStruts.length; i++) {
+                    const s = shellStruts[i];
+                    pA.copy(s.a).multiplyScalar(visualScale);
+                    pB.copy(s.b).multiplyScalar(visualScale);
+
+                    dir.subVectors(pB, pA);
+                    const len = dir.length();
+                    if (len > 0.0001) {
+                        dir.divideScalar(len);
+                        dummy.position.addVectors(pA, pB).multiplyScalar(0.5);
+                        dummy.quaternion.setFromUnitVectors(up, dir);
+                        dummy.scale.set(1, len, 1);
+                        dummy.updateMatrix();
+                        instStruts.setMatrixAt(i, dummy.matrix);
+                    }
+                }
+                instStruts.instanceMatrix.needsUpdate = true;
+                shellGroup.add(instStruts);
+            }
+
+            // 2. Esferas nodales suaves en los vértices celulares (elimina cualquier unión brusca)
+            if (shellNodes.length > 0) {
+                const nodeGeo = new THREE.SphereGeometry(strutRadius * 1.15, 8, 8);
+                const instNodes = new THREE.InstancedMesh(nodeGeo, mat, shellNodes.length);
+                const dummy = new THREE.Object3D();
+
+                for (let i = 0; i < shellNodes.length; i++) {
+                    dummy.position.copy(shellNodes[i]).multiplyScalar(visualScale);
+                    dummy.rotation.set(0, 0, 0);
+                    dummy.scale.setScalar(1);
+                    dummy.updateMatrix();
+                    instNodes.setMatrixAt(i, dummy.matrix);
+                }
+                instNodes.instanceMatrix.needsUpdate = true;
+                shellGroup.add(instNodes);
+            }
+
+            // 3. Núcleo interno hueco visual: sutil aura translúcida interior cuando no hay corte
+            if (innerGlowMesh) {
+                innerGlowMesh.material.color.copy(greenColor);
+                innerGlowMesh.material.opacity = cutawayMode ? 0.0 : (0.06 + t * 0.14);
+                innerGlowMesh.scale.setScalar(visualScale * 0.25);
+            }
+
+            updateHUDAndStats(pct, greenColor);
+        }
+
+        function updateHUDAndStats(pct, threeColor) {
+            const hex = '#' + threeColor.getHexString().toUpperCase();
+
+            document.getElementById('hud-big-digit').textContent = currentDigit;
+            document.getElementById('hud-word').textContent = SPANISH_DIGITS[currentDigit].toUpperCase();
+            document.getElementById('hud-green-pct').textContent = `${pct}% Verde`;
+            document.getElementById('hud-height-mm').textContent = `${heightMM} mm`;
+            document.getElementById('hud-green-bar').style.width = `${pct}%`;
+
+            const digitBox = document.getElementById('hud-digit-box');
+            digitBox.style.background = `linear-gradient(135deg, #ecfdf5 0%, ${hex} 100%)`;
+
+            document.getElementById('stat-struts').textContent = shellStruts.length.toLocaleString();
+            document.getElementById('stl-label').textContent = `Descargar .STL (Cifra ${currentDigit})`;
+
+            // Peso estimado en PLA (~1.24 g/cm³)
+            const radiusMM = strutDiameterMM * 0.5;
+            const areaMM2 = Math.PI * radiusMM * radiusMM;
+            let totalLengthMM = 0;
+            for (let i = 0; i < shellStruts.length; i++) {
+                totalLengthMM += shellStruts[i].len * heightMM;
+            }
+            const volumeCM3 = (totalLengthMM * areaMM2) / 1000.0;
+            const weightG = volumeCM3 * 1.24;
+
+            document.getElementById('stat-weight').textContent = `${weightG.toFixed(1)} g`;
+        }
+
+        function selectDigit(n, speak = true) {
+            currentDigit = Math.max(1, Math.min(10, n));
+
+            for (let i = 1; i <= 10; i++) {
+                const btn = document.getElementById(`dock-btn-${i}`);
+                if (!btn) continue;
+                btn.classList.remove('active', 'passed');
+                if (i === currentDigit) btn.classList.add('active');
+                else if (i < currentDigit) btn.classList.add('passed');
+            }
+
+            buildOrganicWeairePhelanShell(currentDigit);
+            rebuild3DMesh();
+
+            if (speak) speakAndChime(currentDigit);
+        }
+
+        /**
+         * ============================================================================
+         * 6. MODO BUCLE (1 → 10) Y WEBXR / PANTALLA COMPLETA
+         * ============================================================================
+         */
+        function toggleLoop() {
+            isLooping = !isLooping;
+            const btn = document.getElementById('btn-loop');
+            const icon = document.getElementById('icon-loop');
+            const text = document.getElementById('text-loop');
+
+            if (isLooping) {
+                btn.classList.add('bg-emerald-500/40', 'border-emerald-300');
+                icon.textContent = '⏸';
+                text.textContent = 'Pausar';
+
+                if (currentDigit >= 10) selectDigit(1, true);
+                else speakAndChime(currentDigit);
+
+                loopTimer = setInterval(() => {
+                    const next = currentDigit >= 10 ? 1 : currentDigit + 1;
+                    selectDigit(next, true);
+                }, loopSpeedSec * 1000);
+            } else {
+                btn.classList.remove('bg-emerald-500/40', 'border-emerald-300');
+                icon.textContent = '🔁';
+                text.textContent = 'Bucle';
+                clearInterval(loopTimer);
+                loopTimer = null;
+            }
+        }
+
+        function stopLoopIfActive() {
+            if (isLooping) toggleLoop();
+        }
+
+        async function enterVRorFullscreen() {
+            if (navigator.xr) {
+                try {
+                    const supported = await navigator.xr.isSessionSupported('immersive-vr');
+                    if (supported) {
+                        renderer.xr.enabled = true;
+                        const session = await navigator.xr.requestSession('immersive-vr', {
+                            optionalFeatures: ['local-floor', 'bounded-floor']
+                        });
+                        renderer.xr.setSession(session);
+                        showToast("🥽 Sesión WebXR VR iniciada.");
+                        return;
+                    }
+                } catch (err) {
+                    console.warn("WebXR fallback:", err);
+                }
+            }
+
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+                showToast("🖥️ Pantalla Completa Espacial activada.");
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. EXPORTADOR BINARIO .STL MANIFOLD A ESCALA REAL EN MILÍMETROS
+         * ============================================================================
+         */
+        function exportToBinarySTL() {
+            showToast(`Generando .STL orgánico de la cifra ${currentDigit} (${heightMM} mm)...`);
+
+            setTimeout(() => {
+                try {
+                    const radiusMM = strutDiameterMM * 0.5;
+                    const radialSegs = 6;
+                    const triangles = [];
+
+                    function pushTri(v1, v2, v3) {
+                        const e1 = new THREE.Vector3().subVectors(v2, v1);
+                        const e2 = new THREE.Vector3().subVectors(v3, v1);
+                        const normal = new THREE.Vector3().crossVectors(e1, e2).normalize();
+                        triangles.push({ normal, v1, v2, v3 });
+                    }
+
+                    // 1. Puntales tubulares cerrados en escala real (mm)
+                    for (let i = 0; i < shellStruts.length; i++) {
+                        const s = shellStruts[i];
+                        const pA = s.a.clone().multiplyScalar(heightMM);
+                        const pB = s.b.clone().multiplyScalar(heightMM);
+
+                        const axis = new THREE.Vector3().subVectors(pB, pA);
+                        const len = axis.length();
+                        if (len < 0.05) continue;
+                        axis.normalize();
+
+                        const ref = Math.abs(axis.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+                        const u = new THREE.Vector3().crossVectors(axis, ref).normalize();
+                        const v = new THREE.Vector3().crossVectors(axis, u).normalize();
+
+                        const ringA = [];
+                        const ringB = [];
+                        for (let k = 0; k < radialSegs; k++) {
+                            const theta = (k / radialSegs) * Math.PI * 2;
+                            const off = u.clone().multiplyScalar(Math.cos(theta) * radiusMM)
+                                .add(v.clone().multiplyScalar(Math.sin(theta) * radiusMM));
+                            ringA.push(pA.clone().add(off));
+                            ringB.push(pB.clone().add(off));
+                        }
+
+                        for (let k = 0; k < radialSegs; k++) {
+                            const nxt = (k + 1) % radialSegs;
+                            pushTri(ringA[k], ringB[k], ringB[nxt]);
+                            pushTri(ringA[k], ringB[nxt], ringA[nxt]);
+                            pushTri(pA, ringA[nxt], ringA[k]);
+                            pushTri(pB, ringB[k], ringB[nxt]);
+                        }
+                    }
+
+                    // 2. Nodos octaédricos cerrados para soldar cada vértice de espuma
+                    const nodeR = radiusMM * 1.15;
+                    for (let i = 0; i < shellNodes.length; i++) {
+                        const c = shellNodes[i].clone().multiplyScalar(heightMM);
+                        const top = new THREE.Vector3(c.x, c.y + nodeR, c.z);
+                        const bot = new THREE.Vector3(c.x, c.y - nodeR, c.z);
+                        const px = new THREE.Vector3(c.x + nodeR, c.y, c.z);
+                        const nx = new THREE.Vector3(c.x - nodeR, c.y, c.z);
+                        const pz = new THREE.Vector3(c.x, c.y, c.z + nodeR);
+                        const nz = new THREE.Vector3(c.x, c.y, c.z - nodeR);
+
+                        pushTri(top, pz, px);
+                        pushTri(top, px, nz);
+                        pushTri(top, nz, nx);
+                        pushTri(top, nx, pz);
+                        pushTri(bot, px, pz);
+                        pushTri(bot, nz, px);
+                        pushTri(bot, nx, nz);
+                        pushTri(bot, pz, nx);
+                    }
+
+                    // Buffer STL Binario
+                    const totalTris = triangles.length;
+                    const buffer = new ArrayBuffer(84 + totalTris * 50);
+                    const view = new DataView(buffer);
+
+                    const header = `Cifra Organica ${currentDigit} Weaire-Phelan ${heightMM}mm`;
+                    for (let i = 0; i < header.length; i++) {
+                        view.setUint8(i, header.charCodeAt(i));
+                    }
+                    view.setUint32(80, totalTris, true);
+
+                    let offset = 84;
+                    for (let i = 0; i < totalTris; i++) {
+                        const t = triangles[i];
+                        view.setFloat32(offset, t.normal.x, true); offset += 4;
+                        view.setFloat32(offset, t.normal.y, true); offset += 4;
+                        view.setFloat32(offset, t.normal.z, true); offset += 4;
+
+                        [t.v1, t.v2, t.v3].forEach(v => {
+                            view.setFloat32(offset, v.x, true); offset += 4;
+                            view.setFloat32(offset, v.y, true); offset += 4;
+                            view.setFloat32(offset, v.z, true); offset += 4;
+                        });
+
+                        view.setUint16(offset, 0, true); offset += 2;
+                    }
+
+                    const blob = new Blob([buffer], { type: 'application/octet-stream' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `cifra_organica_${currentDigit}_weaire_phelan_${heightMM}mm.stl`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+
+                    showToast(`✅ Descargado cifra_organica_${currentDigit}_weaire_phelan_${heightMM}mm.stl`);
+                } catch (err) {
+                    console.error(err);
+                    showToast("❌ Error al generar el archivo STL.");
+                }
+            }, 60);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => toast.classList.add('hidden'), 3600);
+        }
+
+        /**
+         * ============================================================================
+         * 8. INICIALIZACIÓN DE ESCENA ESPACIAL SIN SUELO Y CONTROLES 360°
+         * ============================================================================
+         */
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x030908, 0.022);
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
+            camera.position.set(0, 0.6, 12.8);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.24;
+            renderer.localClippingEnabled = true; // Habilitar plano de corte longitudinal
+            container.appendChild(renderer.domElement);
+
+            // Plano de corte longitudinal (abre la cara frontal Z > 0 para ver el interior hueco)
+            clippingPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0.02);
+
+            // Rotación libre total 360° en todos los ejes (sin restricción de suelo)
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.target.set(0, 0, 0);
+            controls.minPolarAngle = 0;
+            controls.maxPolarAngle = Math.PI;
+            controls.minDistance = 3.2;
+            controls.maxDistance = 32.0;
+
+            // Iluminación envolvente espacial/acuática
+            const ambient = new THREE.AmbientLight(0xecfdf5, 0.95);
+            scene.add(ambient);
+
+            const topLight = new THREE.DirectionalLight(0xffffff, 1.45);
+            topLight.position.set(6, 12, 10);
+            scene.add(topLight);
+
+            const bottomBounce = new THREE.DirectionalLight(0x6ee7b7, 0.65);
+            bottomBounce.position.set(-5, -10, 6);
+            scene.add(bottomBounce);
+
+            const rimLight = new THREE.PointLight(0x34d399, 1.6, 45);
+            rimLight.position.set(-7, 4, -8);
+            scene.add(rimLight);
+
+            // Grupo flotante principal centrado en el origen (0,0,0)
+            floatGroup = new THREE.Group();
+            scene.add(floatGroup);
+
+            shellGroup = new THREE.Group();
+            floatGroup.add(shellGroup);
+
+            // Sutil aura luminosa ambiental en el centro
+            const auraGeo = new THREE.SphereGeometry(1.0, 16, 16);
+            const auraMat = new THREE.MeshBasicMaterial({
+                color: 0x34d399,
+                transparent: true,
+                opacity: 0.08,
+                depthWrite: false
+            });
+            innerGlowMesh = new THREE.Mesh(auraGeo, auraMat);
+            floatGroup.add(innerGlowMesh);
+
+            // Partículas ambientales acuáticas/espaciales muy tenues
+            const partCount = 140;
+            const partGeo = new THREE.BufferGeometry();
+            const partPos = new Float32Array(partCount * 3);
+            for (let i = 0; i < partCount * 3; i++) {
+                partPos[i] = (Math.random() - 0.5) * 26;
+            }
+            partGeo.setAttribute('position', new THREE.BufferAttribute(partPos, 3));
+            const partMat = new THREE.PointsMaterial({
+                color: 0x6ee7b7,
+                size: 0.075,
+                transparent: true,
+                opacity: 0.35
+            });
+            ambientParticles = new THREE.Points(partGeo, partMat);
+            scene.add(ambientParticles);
+
+            // Generar botones táctiles del 1 al 10 en el Dock inferior
+            const dockContainer = document.getElementById('dock-numbers');
+            for (let i = 1; i <= 10; i++) {
+                const btn = document.createElement('button');
+                btn.id = `dock-btn-${i}`;
+                btn.textContent = i;
+                btn.className = 'dock-num py-2 sm:py-2.5 px-1 sm:px-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-emerald-900/70 text-xs sm:text-sm font-bold mono text-emerald-100';
+                btn.addEventListener('click', () => {
+                    stopLoopIfActive();
+                    selectDigit(i, true);
+                });
+                dockContainer.appendChild(btn);
+            }
+
+            // Drawer Plegable (Ajustes / STL)
+            const drawer = document.getElementById('settings-drawer');
+            document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+                drawer.classList.toggle('drawer-closed');
+                drawer.classList.toggle('drawer-open');
+            });
+            document.getElementById('btn-close-drawer').addEventListener('click', () => {
+                drawer.classList.add('drawer-closed');
+                drawer.classList.remove('drawer-open');
+            });
+
+            // Botón VR / Pantalla Completa
+            document.getElementById('btn-vr-fs').addEventListener('click', enterVRorFullscreen);
+
+            // Dock: Bucle, Voz, Corte Hueco y Flotar
+            document.getElementById('btn-loop').addEventListener('click', toggleLoop);
+
+            document.getElementById('btn-voice').addEventListener('click', () => {
+                voiceEnabled = !voiceEnabled;
+                document.getElementById('icon-voice').textContent = voiceEnabled ? '🔊' : '🔇';
+                document.getElementById('text-voice').textContent = voiceEnabled ? 'Voz' : 'Mudo';
+                if (voiceEnabled) speakAndChime(currentDigit);
+            });
+
+            document.getElementById('btn-cutaway').addEventListener('click', () => {
+                cutawayMode = !cutawayMode;
+                const btn = document.getElementById('btn-cutaway');
+                if (cutawayMode) {
+                    btn.classList.add('bg-emerald-500/30', 'border-emerald-400', 'text-emerald-200');
+                } else {
+                    btn.classList.remove('bg-emerald-500/30', 'border-emerald-400', 'text-emerald-200');
+                }
+                rebuild3DMesh();
+            });
+
+            document.getElementById('btn-float').addEventListener('click', () => {
+                floatEnabled = !floatEnabled;
+                const btn = document.getElementById('btn-float');
+                if (floatEnabled) {
+                    btn.classList.add('bg-emerald-500/30', 'border-emerald-400', 'text-emerald-200');
+                    btn.classList.remove('bg-slate-900/90', 'border-slate-700');
+                } else {
+                    btn.classList.remove('bg-emerald-500/30', 'border-emerald-400', 'text-emerald-200');
+                    btn.classList.add('bg-slate-900/90', 'border-slate-700');
+                }
+            });
+
+            // Sliders dentro del Drawer
+            document.getElementById('slider-height').addEventListener('input', (e) => {
+                heightMM = parseInt(e.target.value, 10);
+                document.getElementById('val-height').textContent = `${heightMM} mm (${(heightMM / 10).toFixed(1)} cm)`;
+                rebuild3DMesh();
+            });
+
+            document.getElementById('slider-strut').addEventListener('input', (e) => {
+                strutDiameterMM = parseFloat(e.target.value);
+                document.getElementById('val-strut').textContent = `${strutDiameterMM.toFixed(1)} mm`;
+                rebuild3DMesh();
+            });
+
+            document.getElementById('slider-speed').addEventListener('input', (e) => {
+                loopSpeedSec = parseFloat(e.target.value);
+                document.getElementById('val-speed').textContent = `${loopSpeedSec.toFixed(1)} s`;
+                if (isLooping) {
+                    clearInterval(loopTimer);
+                    loopTimer = setInterval(() => {
+                        const next = currentDigit >= 10 ? 1 : currentDigit + 1;
+                        selectDigit(next, true);
+                    }, loopSpeedSec * 1000);
+                }
+            });
+
+            document.getElementById('toggle-particles').addEventListener('change', (e) => {
+                if (ambientParticles) ambientParticles.visible = e.target.checked;
+            });
+
+            document.getElementById('btn-reset-view').addEventListener('click', () => {
+                camera.position.set(0, 0.6, 12.8);
+                controls.target.set(0, 0, 0);
+                controls.update();
+            });
+
+            // Exportar STL
+            document.getElementById('btn-export-stl').addEventListener('click', exportToBinarySTL);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+            }
+
+            // Cargar cifra 1 orgánica inicial
+            selectDigit(1, false);
+        }
+
+        /**
+         * ============================================================================
+         * 9. BUCLE DE ANIMACIÓN EN INGRAVIDEZ / FLOTACIÓN ACUÁTICA
+         * ============================================================================
+         */
+        function renderLoop() {
+            const elapsed = clock.getElapsedTime();
+
+            if (floatGroup) {
+                if (floatEnabled) {
+                    // Movimiento de ingravidez suave en los 3 ejes (como suspendido en agua)
+                    floatGroup.position.y = Math.sin(elapsed * 1.15) * 0.28;
+                    floatGroup.position.x = Math.cos(elapsed * 0.75) * 0.12;
+                    floatGroup.rotation.y += 0.0045;
+                    floatGroup.rotation.z = Math.sin(elapsed * 0.85) * 0.06;
+                    floatGroup.rotation.x = Math.cos(elapsed * 0.65) * 0.04;
+                }
+            }
+
+            if (ambientParticles && ambientParticles.visible) {
+                ambientParticles.rotation.y = elapsed * 0.015;
+                ambientParticles.position.y = Math.sin(elapsed * 0.3) * 0.2;
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            init();
+            renderer.setAnimationLoop(renderLoop);
+        };
+    </script>
+</body>
+</html>
+```
