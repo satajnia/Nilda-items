@@ -1,0 +1,1188 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NILDA — Laboratorio Espacial 3D: Dos Tamaños de Anillo Azul</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js r128 desde CDN (sin OrbitControls externo) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 42%, #0f172a 0%, #0b1120 55%, #070b14 100%);
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            touch-action: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .hud-glass {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+        }
+        .drawer-transition {
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+        }
+        .cipher-btn.active {
+            background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 100%);
+            color: #070b14;
+            font-weight: 800;
+            border-color: #ffffff;
+            box-shadow: 0 0 16px rgba(248, 250, 252, 0.45);
+        }
+        .view-btn.active {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            color: #eff6ff;
+            font-weight: 700;
+            border-color: #93c5fd;
+            box-shadow: 0 0 14px rgba(59, 130, 246, 0.5);
+        }
+        .state-btn.active-green {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #022c22;
+            font-weight: 700;
+            border-color: #6ee7b7;
+            box-shadow: 0 0 16px rgba(16, 185, 129, 0.45);
+        }
+        .state-btn.active-orange {
+            background: linear-gradient(135deg, #f97316, #ea580c);
+            color: #431407;
+            font-weight: 700;
+            border-color: #fdba74;
+            box-shadow: 0 0 16px rgba(249, 115, 22, 0.45);
+        }
+        .state-btn.active-dipole {
+            background: linear-gradient(135deg, #f97316 0%, #3b82f6 50%, #10b981 100%);
+            color: #05080f;
+            font-weight: 800;
+            border-color: #e2e8f0;
+            box-shadow: 0 0 16px rgba(59, 130, 246, 0.45);
+        }
+        .scale-btn.active {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: #eff6ff;
+            font-weight: 700;
+            border-color: #93c5fd;
+            box-shadow: 0 0 14px rgba(59, 130, 246, 0.55);
+        }
+        .quick-btn.active {
+            background: rgba(59, 130, 246, 0.32);
+            border-color: rgba(147, 197, 253, 0.7);
+            color: #eff6ff;
+        }
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            touch-action: none;
+        }
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 99px; }
+    </style>
+</head>
+<body>
+
+    <!-- LIENZO 3D AL 100% -->
+    <div id="canvas-container" class="fixed inset-0 w-screen h-screen z-0"></div>
+
+    <!-- MENSAJE DE ERROR VISIBLE SI FALLA WEBGL O THREE.JS -->
+    <div id="error-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-[#070b14]/95">
+        <div class="hud-glass rounded-3xl p-6 max-w-sm text-center border-red-500/40">
+            <div class="text-3xl mb-2">⚠️</div>
+            <h2 class="text-base font-bold text-red-300 mb-2">No se pudo iniciar la escena 3D</h2>
+            <p id="error-message" class="text-xs text-slate-300 leading-relaxed mb-4">
+                Comprueba que tu navegador tiene WebGL activado y conexión para cargar Three.js.
+            </p>
+            <button onclick="location.reload()" class="px-4 py-2 rounded-full bg-blue-500 text-white text-xs font-bold">
+                Reintentar
+            </button>
+        </div>
+    </div>
+
+    <!-- CABECERA COMPACTA SUPERIOR IZQUIERDA -->
+    <header class="fixed top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <div class="hud-glass rounded-full px-3.5 py-2 pointer-events-auto flex items-center gap-2 max-w-[74vw] sm:max-w-lg overflow-hidden">
+            <div class="flex items-center gap-1 shrink-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_#f97316]"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-blue-500 shadow-[0_0_8px_#3b82f6]"></span>
+            </div>
+            <span class="text-xs font-extrabold tracking-wide text-slate-100 shrink-0">NILDA · 2 Anillos</span>
+            <span class="text-slate-600 text-xs shrink-0">·</span>
+            <span id="expression-readout" class="mono text-[11px] font-semibold text-blue-200 truncate">
+                Dipolo −1 · 🔵 · +1
+            </span>
+        </div>
+    </header>
+
+    <!-- BARRA INFERIOR DE CRISTAL CON ACCESO EN 1 TOQUE -->
+    <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 hud-glass rounded-full p-1.5 shadow-2xl max-w-[96vw] overflow-x-auto">
+        <button id="btn-quick-dipole" class="quick-btn px-3 py-2 rounded-full bg-slate-800/80 border border-slate-600/40 text-slate-200 text-xs font-bold transition flex items-center gap-1 active:scale-95 whitespace-nowrap">
+            <span>🔗</span>
+            <span>Dipolo</span>
+        </button>
+        <button id="btn-quick-axis" class="quick-btn px-3 py-2 rounded-full bg-slate-800/80 border border-slate-600/40 text-slate-200 text-xs font-bold transition flex items-center gap-1 active:scale-95 whitespace-nowrap">
+            <span>⚖️</span>
+            <span>Eje</span>
+        </button>
+        <button id="btn-quick-matrix" class="quick-btn px-3 py-2 rounded-full bg-slate-800/80 border border-slate-600/40 text-slate-200 text-xs font-bold transition flex items-center gap-1 active:scale-95 whitespace-nowrap">
+            <span>🔲</span>
+            <span>Matriz</span>
+        </button>
+        <button id="btn-quick-controls" class="quick-btn px-3 py-2 rounded-full bg-slate-800/80 border border-slate-600/40 text-slate-200 text-xs font-bold transition flex items-center gap-1 active:scale-95 whitespace-nowrap">
+            <span>⚙️</span>
+            <span>Controles</span>
+        </button>
+        <button id="btn-quick-stl" class="px-3 py-2 rounded-full bg-gradient-to-r from-blue-500 to-emerald-400 text-slate-950 text-xs font-extrabold transition flex items-center gap-1 active:scale-95 whitespace-nowrap" title="Exportar .STL binario">
+            <span>↓</span>
+            <span>.STL</span>
+        </button>
+    </nav>
+
+    <!-- CAJÓN DE CONTROLES (COLAPSADO / OCULTO POR DEFECTO EN MÓVIL Y ESCRITORIO) -->
+    <aside id="control-panel" class="drawer-transition fixed bottom-0 left-0 right-0 sm:bottom-4 sm:left-auto sm:right-4 sm:top-16 sm:w-80 max-h-[80vh] sm:max-h-[calc(100vh-5rem)] hud-glass rounded-t-3xl sm:rounded-3xl p-4 z-30 flex flex-col gap-3.5 overflow-y-auto shadow-2xl" style="opacity: 0; transform: translateY(28px); pointer-events: none;">
+        <!-- Cabecera del panel -->
+        <div class="flex items-center justify-between pb-2 border-b border-slate-700/50">
+            <div class="min-w-0">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-100">Controles · NILDA</h2>
+                <p id="cipher-description" class="text-[10px] text-slate-400 truncate mt-0.5">
+                    Dipolo de equilibrio: −1 y +1 unidos por Anillo Pequeño.
+                </p>
+            </div>
+            <button id="btn-close-panel" class="w-8 h-8 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-base font-bold shrink-0 ml-2 active:scale-95 transition" aria-label="Cerrar controles">
+                ×
+            </button>
+        </div>
+
+        <!-- 1. Vista -->
+        <div>
+            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">1. Vista</span>
+            <div class="grid grid-cols-1 gap-1.5">
+                <button data-view="dipole" class="view-btn py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 hover:border-blue-400/60 transition text-left flex items-center justify-between">
+                    <span>Dipolo (−n · 🔵 · +n)</span>
+                    <span class="text-[10px] opacity-80">Unión</span>
+                </button>
+                <button data-view="axis" class="view-btn py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 hover:border-blue-400/60 transition text-left flex items-center justify-between">
+                    <span>Eje Simétrico (−10 · 0 · +10)</span>
+                    <span class="text-[10px] opacity-80">Recta 3D</span>
+                </button>
+                <button data-view="matrix" class="view-btn py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 hover:border-blue-400/60 transition text-left flex items-center justify-between">
+                    <span>Matriz 1–10</span>
+                    <span class="text-[10px] opacity-80">5×2 + 2 Anillos</span>
+                </button>
+                <button data-view="lab" class="view-btn py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 hover:border-blue-400/60 transition text-left flex items-center justify-between">
+                    <span>Laboratorio (1 cifra)</span>
+                    <span class="text-[10px] opacity-80">Detalle</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. Cifra Base (1–10) -->
+        <div>
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">2. Cifra Base (1–10)</span>
+                <span id="badge-structure" class="text-[10px] mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">Palo + Tetra</span>
+            </div>
+            <div id="cipher-grid" class="grid grid-cols-5 gap-1.5"></div>
+        </div>
+
+        <!-- 3. Estado del Universo -->
+        <div>
+            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">3. Estado del Universo</span>
+            <div class="grid grid-cols-1 gap-1.5">
+                <button data-state="green" class="state-btn py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 hover:border-emerald-400/60 transition flex items-center justify-between">
+                    <span>Verde (Weaire-Phelan +)</span>
+                    <span class="text-[10px] opacity-80">Orgánico</span>
+                </button>
+                <button data-state="orange" class="state-btn py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 hover:border-orange-400/60 transition flex items-center justify-between">
+                    <span>Naranja (Octet-Truss −)</span>
+                    <span class="text-[10px] opacity-80">Celosía</span>
+                </button>
+                <button data-state="dipole" class="state-btn py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 hover:border-blue-400/60 transition flex items-center justify-between">
+                    <span>Dipolo (Unidos por Anillo Pequeño)</span>
+                    <span class="text-[10px] opacity-80">Equilibrio</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 4. Operador Anillo Azul (Solo 2 Tamaños) -->
+        <div>
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-300">4. Operador Anillo Azul (Solo 2 Tamaños)</span>
+            </div>
+            <div id="scale-grid" class="grid grid-cols-1 gap-1"></div>
+            <p class="text-[10px] text-slate-400 mt-1.5 leading-snug">
+                • <strong class="text-blue-300">Anillo Pequeño (r=0.35):</strong> lleva pasador/ranura; une el Dipolo y se encadena a 90°.<br>
+                • <strong class="text-blue-300">Anillo Grande (r=2.1):</strong> absorbe la cifra completa (<span class="mono">0,1</span>) y encadena pequeños para <span class="mono">0,01</span> / <span class="mono">0,001</span>.
+            </p>
+        </div>
+
+        <!-- 5. Acciones -->
+        <div class="pt-2 border-t border-slate-700/50 grid grid-cols-2 gap-2">
+            <button id="btn-autorotate" class="py-2.5 px-3 rounded-xl bg-slate-800/80 border border-blue-400/40 text-blue-200 text-xs font-semibold hover:bg-slate-700/80 active:scale-95 transition flex items-center justify-center gap-1.5">
+                <span>🔄</span>
+                <span id="label-rot">Auto-rotar: No</span>
+            </button>
+            <button id="btn-export-stl" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-blue-500 to-emerald-400 text-slate-950 text-xs font-extrabold hover:brightness-110 active:scale-95 transition flex items-center justify-center gap-1.5 shadow-lg">
+                <span>↓</span>
+                <span>Exportar .STL</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- TOAST FLOTANTE -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-40 hud-glass rounded-full px-4 py-2 text-xs font-semibold text-blue-200 border-blue-400/40 pointer-events-none"></div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. DEFINICIÓN DE LAS 10 CIFRAS (1–10) Y LOS 2 TAMAÑOS DE ANILLO AZUL
+         * ============================================================================
+         */
+        const CIPHERS = {
+            1:  { name: 'Palo + Tetraedro', skel: 'Palo', desc: 'Tallo único con tetraedro redondeado superior y ojal inferior.' },
+            2:  { name: 'Palo + Esfera', skel: 'Palo', desc: 'Tallo único con esfera orgánica superior y ojal inferior.' },
+            3:  { name: 'Palo + Cubo suave', skel: 'Palo', desc: 'Tallo único con cubo redondeado (squircle) superior y ojal inferior.' },
+            4:  { name: 'Palo + Nodo doble', skel: 'Palo', desc: 'Tallo único con doble nodo orgánico y ojal inferior.' },
+            5:  { name: 'Palo + Octaedro', skel: 'Palo', desc: 'Tallo único con octaedro/prisma facetado y ojal inferior.' },
+            6:  { name: 'L + Esfera', skel: 'Rama L', desc: 'Tallo en L sutil con esfera en el extremo superior.' },
+            7:  { name: 'L + Tetraedro', skel: 'Rama L', desc: 'Tallo en L sutil con tetraedro redondeado.' },
+            8:  { name: 'L + Doble Esfera', skel: 'Rama L', desc: 'Tallo en L sutil con dos esferas equilibradas.' },
+            9:  { name: 'L + Doble Tetraedro', skel: 'Rama L', desc: 'Tallo en L sutil con dos tetraedros.' },
+            10: { name: 'La Trinidad Completa', skel: 'Trinidad', desc: 'Tallo único: Cubo suave + Esfera + Tetraedro redondeado (sin anillo interno).' }
+        };
+
+        const SCALES = [
+            { key: 'none',  label: 'Ninguno',                       mode: 'unit', smallCount: 0, bigRing: false, mult: 1 },
+            { key: '0',     label: '0 (Pequeño solo)',              mode: 'zero', smallCount: 1, bigRing: false, mult: 0 },
+            { key: '10',    label: '×10 (1 Pequeño)',               mode: 'pow',  smallCount: 1, bigRing: false, mult: 10 },
+            { key: '100',   label: '×100 (2 Pequeños en cadena)',   mode: 'pow',  smallCount: 2, bigRing: false, mult: 100 },
+            { key: '1000',  label: '×1.000 (3 Pequeños en cadena)', mode: 'pow',  smallCount: 3, bigRing: false, mult: 1000 },
+            { key: '0.1',   label: '0,1 (Anillo Grande)',           mode: 'dec',  smallCount: 0, bigRing: true,  mult: 0.1 },
+            { key: '0.01',  label: '0,01 (Grande + 1 Pequeño)',     mode: 'dec',  smallCount: 1, bigRing: true,  mult: 0.01 },
+            { key: '0.001', label: '0,001 (Grande + 2 Pequeños)',   mode: 'dec',  smallCount: 2, bigRing: true,  mult: 0.001 }
+        ];
+
+        // Constantes físicas estrictas de los DOS tamaños de Anillo Azul
+        const SMALL_RING_R = 0.35;
+        const SMALL_RING_TUBE = 0.09;
+        const BIG_RING_R = 2.1;
+        const BIG_RING_TUBE = 0.16;
+
+        // Estado global
+        let currentView = 'dipole'; // Arranque por defecto: Dipolo (-1 · 🔵 · +1)
+        let currentCipher = 1;
+        let currentState = 'dipole'; // 'green' | 'orange' | 'dipole'
+        let currentScaleKey = 'none';
+        let autoRotate = false;
+        let panelOpen = false;
+
+        // Three.js y cámara manual nativa
+        let scene, camera, renderer, stageGroup, ambientParticles;
+        let floatingItems = [];
+        let clock = null;
+        let targetRotX = 0.15, targetRotY = -0.35;
+        let curRotX = 0.15, curRotY = -0.35;
+        let camDist = 7.4, targetCamDist = 7.4;
+
+        // Gestos de ratón / táctiles
+        let isDragging = false, lastX = 0, lastY = 0, lastPinchDist = null;
+
+        /**
+         * ============================================================================
+         * 2. ERRORES Y NOTIFICACIONES
+         * ============================================================================
+         */
+        function showFatalError(msg) {
+            const ov = document.getElementById('error-overlay');
+            const p = document.getElementById('error-message');
+            if (p) p.textContent = msg;
+            if (ov) ov.classList.remove('hidden');
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+        }
+
+        /**
+         * ============================================================================
+         * 3. MATERIALES: VERDE ORGÁNICO (WEAIRE-PHELAN), NARANJA (OCTET-TRUSS), AZUL
+         * ============================================================================
+         */
+        function createStateMaterials(stateType) {
+            if (stateType === 'green') {
+                return {
+                    solid: new THREE.MeshStandardMaterial({
+                        color: 0x10b981,
+                        emissive: 0x047857,
+                        emissiveIntensity: 0.25,
+                        roughness: 0.24,
+                        metalness: 0.08,
+                        flatShading: false
+                    }),
+                    wire: new THREE.MeshBasicMaterial({
+                        color: 0x34d399,
+                        wireframe: true,
+                        transparent: true,
+                        opacity: 0.14
+                    }),
+                    isOrange: false
+                };
+            }
+            // Estado Naranja: Octet-Truss facetado/cristalino con aristas geométricas visibles
+            return {
+                solid: new THREE.MeshStandardMaterial({
+                    color: 0xf97316,
+                    emissive: 0xc2410c,
+                    emissiveIntensity: 0.28,
+                    roughness: 0.32,
+                    metalness: 0.28,
+                    flatShading: true
+                }),
+                wire: new THREE.MeshBasicMaterial({
+                    color: 0xfb923c,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.55
+                }),
+                isOrange: true
+            };
+        }
+
+        function createBlueMaterials() {
+            return {
+                ring: new THREE.MeshStandardMaterial({
+                    color: 0x3b82f6,
+                    emissive: 0x1d4ed8,
+                    emissiveIntensity: 0.42,
+                    roughness: 0.22,
+                    metalness: 0.28
+                }),
+                clasp: new THREE.MeshStandardMaterial({
+                    color: 0x93c5fd,
+                    emissive: 0x3b82f6,
+                    emissiveIntensity: 0.25,
+                    roughness: 0.18,
+                    metalness: 0.72
+                })
+            };
+        }
+
+        /**
+         * ============================================================================
+         * 4. LOS DOS TAMAÑOS DE ANILLO AZUL (ESTRICTOS)
+         * ============================================================================
+         */
+        function buildSmallBlueRing() {
+            const g = new THREE.Group();
+            const mats = createBlueMaterials();
+            // Toro pequeño (radio 0.35, tubo 0.09)
+            const torus = new THREE.Mesh(
+                new THREE.TorusGeometry(SMALL_RING_R, SMALL_RING_TUBE, 18, 36),
+                mats.ring
+            );
+            g.add(torus);
+
+            // Detalle metálico/azul claro del pasador / ranura (cierre mecánico)
+            const pin = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.055, 0.055, 0.26, 12),
+                mats.clasp
+            );
+            pin.position.set(SMALL_RING_R, 0, 0);
+            pin.rotation.z = Math.PI / 2;
+            g.add(pin);
+
+            const collar = new THREE.Mesh(
+                new THREE.BoxGeometry(0.11, 0.13, 0.21),
+                mats.clasp
+            );
+            collar.position.set(SMALL_RING_R, 0, 0);
+            g.add(collar);
+
+            return g;
+        }
+
+        function buildBigBlueRing() {
+            const g = new THREE.Group();
+            const mats = createBlueMaterials();
+            // Toro grande (radio 2.1, tubo 0.16) capaz de absorber cualquier cifra entera
+            const torus = new THREE.Mesh(
+                new THREE.TorusGeometry(BIG_RING_R, BIG_RING_TUBE, 22, 56),
+                mats.ring
+            );
+            g.add(torus);
+
+            // Pequeño ojal inferior en el Anillo Grande para encadenar Anillos Pequeños (0,01 / 0,001)
+            const eyelet = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.12, 0.12, 0.28, 12),
+                mats.clasp
+            );
+            eyelet.position.set(0, -(BIG_RING_R + 0.05), 0);
+            g.add(eyelet);
+
+            return g;
+        }
+
+        /**
+         * ============================================================================
+         * 5. PRIMITIVAS Y CONSTRUCCIÓN DE LAS 10 CIFRAS (1–10)
+         * ============================================================================
+         */
+        function addMeshWithLattice(parent, geo, mats, pos, rot) {
+            const mesh = new THREE.Mesh(geo, mats.solid);
+            if (pos) mesh.position.copy(pos);
+            if (rot) mesh.rotation.copy(rot);
+            parent.add(mesh);
+
+            if (mats.isOrange) {
+                const wire = new THREE.Mesh(geo, mats.wire);
+                if (pos) wire.position.copy(pos);
+                if (rot) wire.rotation.copy(rot);
+                wire.scale.setScalar(1.045);
+                parent.add(wire);
+            } else {
+                const wire = new THREE.Mesh(geo, mats.wire);
+                if (pos) wire.position.copy(pos);
+                if (rot) wire.rotation.copy(rot);
+                parent.add(wire);
+            }
+            return mesh;
+        }
+
+        function createSoftCubeGeo(radius) {
+            const geo = new THREE.SphereGeometry(radius, 14, 12);
+            const pos = geo.attributes.position;
+            const sgn = v => (v < 0 ? -1 : v > 0 ? 1 : 0);
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i) / radius;
+                const y = pos.getY(i) / radius;
+                const z = pos.getZ(i) / radius;
+                pos.setXYZ(
+                    i,
+                    sgn(x) * Math.pow(Math.abs(x), 0.5) * radius * 0.94,
+                    sgn(y) * Math.pow(Math.abs(y), 0.5) * radius * 0.94,
+                    sgn(z) * Math.pow(Math.abs(z), 0.5) * radius * 0.94
+                );
+            }
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        function createSoftTetraGeo(height, radius) {
+            const geo = new THREE.ConeGeometry(radius, height, 6, 3, false);
+            const pos = geo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const y = pos.getY(i);
+                const z = pos.getZ(i);
+                const ang = Math.atan2(z, x);
+                const lobe = 1.0 + 0.16 * Math.cos(3 * ang);
+                pos.setXYZ(i, x * lobe, y, z * lobe);
+            }
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        // Construye cada cifra (1–10) con su punta inferior en y = 0 para acople exacto al Anillo Pequeño
+        function buildCipherMesh(digit, stateType) {
+            const group = new THREE.Group();
+            const mats = createStateMaterials(stateType);
+            const segs = mats.isOrange ? 8 : 16;
+
+            // Tallo vertical o en L sutil
+            const buildVerticalStem = (height = 2.15) => {
+                const curve = new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(0, 0.25, 0),
+                    new THREE.Vector3(0, height * 0.55, 0),
+                    new THREE.Vector3(0, height, 0)
+                ]);
+                addMeshWithLattice(group, new THREE.TubeGeometry(curve, segs, 0.17, mats.isOrange ? 6 : 12, false), mats);
+                addMeshWithLattice(group, new THREE.SphereGeometry(0.17, segs, segs), mats, new THREE.Vector3(0, height, 0));
+            };
+
+            const buildBranchedStem = () => {
+                const curve = new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(0, 0.25, 0),
+                    new THREE.Vector3(0, 1.05, 0),
+                    new THREE.Vector3(0.45, 1.55, 0),
+                    new THREE.Vector3(0.75, 2.05, 0)
+                ]);
+                addMeshWithLattice(group, new THREE.TubeGeometry(curve, segs + 4, 0.165, mats.isOrange ? 6 : 12, false), mats);
+                addMeshWithLattice(group, new THREE.SphereGeometry(0.165, segs, segs), mats, new THREE.Vector3(0.75, 2.05, 0));
+                return { elbow: new THREE.Vector3(0.45, 1.55, 0), tip: new THREE.Vector3(0.75, 2.05, 0) };
+            };
+
+            // Ranura / ojal terminal en la base (y = 0) donde engancha el Anillo Pequeño
+            const slotBase = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.22, 10), mats.solid);
+            slotBase.position.set(0, 0.24, 0);
+            group.add(slotBase);
+            const eyelet = new THREE.Mesh(
+                new THREE.TorusGeometry(0.16, 0.05, 10, 20),
+                mats.solid
+            );
+            eyelet.position.set(0, 0.08, 0);
+            eyelet.rotation.y = Math.PI / 2;
+            group.add(eyelet);
+
+            switch (digit) {
+                case 1:
+                    buildVerticalStem(1.95);
+                    addMeshWithLattice(group, createSoftTetraGeo(0.84, 0.48), mats, new THREE.Vector3(0, 2.1, 0));
+                    break;
+                case 2:
+                    buildVerticalStem(1.95);
+                    addMeshWithLattice(group, new THREE.SphereGeometry(0.44, segs, segs), mats, new THREE.Vector3(0, 2.1, 0));
+                    break;
+                case 3:
+                    buildVerticalStem(1.95);
+                    addMeshWithLattice(group, createSoftCubeGeo(0.44), mats, new THREE.Vector3(0, 2.1, 0));
+                    break;
+                case 4:
+                    buildVerticalStem(2.05);
+                    addMeshWithLattice(group, new THREE.SphereGeometry(0.32, segs, segs), mats, new THREE.Vector3(0, 1.55, 0));
+                    addMeshWithLattice(group, new THREE.SphereGeometry(0.38, segs, segs), mats, new THREE.Vector3(0, 2.18, 0));
+                    break;
+                case 5:
+                    buildVerticalStem(1.95);
+                    addMeshWithLattice(group, new THREE.OctahedronGeometry(0.48, 0), mats, new THREE.Vector3(0, 2.15, 0));
+                    break;
+                case 6: {
+                    const p = buildBranchedStem();
+                    addMeshWithLattice(group, new THREE.SphereGeometry(0.40, segs, segs), mats, p.tip);
+                    break;
+                }
+                case 7: {
+                    const p = buildBranchedStem();
+                    addMeshWithLattice(group, createSoftTetraGeo(0.78, 0.45), mats, p.tip);
+                    break;
+                }
+                case 8: {
+                    const p = buildBranchedStem();
+                    addMeshWithLattice(group, new THREE.SphereGeometry(0.32, segs, segs), mats, p.elbow);
+                    addMeshWithLattice(group, new THREE.SphereGeometry(0.36, segs, segs), mats, p.tip);
+                    break;
+                }
+                case 9: {
+                    const p = buildBranchedStem();
+                    addMeshWithLattice(group, createSoftTetraGeo(0.62, 0.36), mats, p.elbow);
+                    addMeshWithLattice(group, createSoftTetraGeo(0.68, 0.40), mats, p.tip);
+                    break;
+                }
+                case 10:
+                    // La Trinidad Completa: Cubo suave + Esfera + Tetraedro redondeado (sin anillo interno)
+                    buildVerticalStem(2.35);
+                    addMeshWithLattice(group, createSoftCubeGeo(0.36), mats, new THREE.Vector3(0, 0.95, 0));
+                    addMeshWithLattice(group, new THREE.SphereGeometry(0.38, segs, segs), mats, new THREE.Vector3(0, 1.68, 0));
+                    addMeshWithLattice(group, createSoftTetraGeo(0.80, 0.46), mats, new THREE.Vector3(0, 2.48, 0));
+                    break;
+            }
+            return group;
+        }
+
+        // Construye una cadena articulada de Anillos Pequeños rotados 90° alternadamente
+        function buildSmallRingChain(count, startPos, direction = 'down') {
+            const chain = new THREE.Group();
+            const step = SMALL_RING_R * 1.48; // Paso exacto para entrelazar físicamente cada eslabón
+            for (let i = 0; i < count; i++) {
+                const link = buildSmallBlueRing();
+                if (direction === 'down') {
+                    link.position.set(startPos.x, startPos.y - i * step, startPos.z);
+                    link.rotation.y = (i % 2 === 0) ? 0 : Math.PI / 2;
+                } else {
+                    link.position.set(startPos.x + i * step, startPos.y, startPos.z);
+                    link.rotation.x = (i % 2 === 0) ? Math.PI / 2 : 0;
+                }
+                chain.add(link);
+            }
+            return chain;
+        }
+
+        // Ensamblaje de cifra + operador de Anillo Azul (Solo 2 tamaños)
+        function buildUnitAssembly(digit, stateType, scaleObj) {
+            if (scaleObj.mode === 'zero') {
+                return buildSmallBlueRing();
+            }
+            const root = new THREE.Group();
+            const cipher = buildCipherMesh(digit, stateType);
+            // Centrar verticalmente la cifra
+            cipher.position.y = -1.2;
+            root.add(cipher);
+
+            if (scaleObj.mode === 'pow') {
+                // Anillos Pequeños encadenados por abajo desde el ojal de la cifra
+                const chain = buildSmallRingChain(scaleObj.smallCount, new THREE.Vector3(0, -1.42, 0), 'down');
+                root.add(chain);
+            } else if (scaleObj.mode === 'dec') {
+                // Anillo Grande que absorbe/encierra la cifra completa (0,1)
+                const bigRing = buildBigBlueRing();
+                root.add(bigRing);
+
+                // Escalar la cifra suavemente para que respire holgadamente dentro del Anillo Grande
+                cipher.scale.setScalar(0.95);
+                cipher.position.y = -1.12;
+
+                // Para 0,01 y 0,001: encadenar 1 o 2 Anillos Pequeños desde el borde inferior del Anillo Grande
+                if (scaleObj.smallCount > 0) {
+                    const subChain = buildSmallRingChain(
+                        scaleObj.smallCount,
+                        new THREE.Vector3(0, -(BIG_RING_R + SMALL_RING_R + 0.05), 0),
+                        'down'
+                    );
+                    root.add(subChain);
+                }
+            }
+            return root;
+        }
+
+        /**
+         * ============================================================================
+         * 6. CONSTRUCCIÓN DE LAS VISTAS PRINCIPALES
+         * ============================================================================
+         */
+        function getScaleObj() {
+            return SCALES.find(s => s.key === currentScaleKey) || SCALES[0];
+        }
+
+        function rebuildScene() {
+            while (stageGroup.children.length > 0) {
+                stageGroup.remove(stageGroup.children[0]);
+            }
+            floatingItems = [];
+            const scaleObj = getScaleObj();
+
+            if (currentView === 'dipole') {
+                // DIPOLO (-n · Anillo Pequeño · +n) unidos físicamente por sus extremos
+                const dipoleGroup = new THREE.Group();
+
+                // Anillo Pequeño central con pasador/ranura (articulación universal)
+                const joint = buildSmallBlueRing();
+                joint.rotation.z = 0;
+                dipoleGroup.add(joint);
+
+                // -n Naranja (Octet-Truss) acoplado a la izquierda
+                const neg = buildCipherMesh(currentCipher, 'orange');
+                neg.rotation.z = Math.PI / 2;
+                neg.position.set(-(SMALL_RING_R - 0.05), 0, 0);
+                dipoleGroup.add(neg);
+
+                // +n Verde (Weaire-Phelan) acoplado a la derecha
+                const pos = buildCipherMesh(currentCipher, 'green');
+                pos.rotation.z = -Math.PI / 2;
+                pos.position.set(SMALL_RING_R - 0.05, 0, 0);
+                dipoleGroup.add(pos);
+
+                stageGroup.add(dipoleGroup);
+                floatingItems.push({ group: dipoleGroup, basePos: new THREE.Vector3(0, 0, 0), phase: 0 });
+                targetRotX = 0.14;
+                targetRotY = -0.25;
+                targetCamDist = window.innerWidth < 640 ? 9.6 : 7.4;
+
+            } else if (currentView === 'axis') {
+                // EJE SIMÉTRICO (−10 · 0 · +10)
+                const zeroPortal = buildBigBlueRing();
+                zeroPortal.scale.setScalar(0.55);
+                stageGroup.add(zeroPortal);
+                floatingItems.push({ group: zeroPortal, basePos: zeroPortal.position.clone(), phase: 0 });
+
+                const spacing = 1.62;
+                const halfSpan = spacing * 10 + 1.4;
+                const lineGeo = new THREE.CylinderGeometry(0.028, 0.028, halfSpan * 2, 10);
+                lineGeo.rotateZ(Math.PI / 2);
+                stageGroup.add(new THREE.Mesh(lineGeo, new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.35 })));
+
+                for (let d = 1; d <= 10; d++) {
+                    const xNeg = -1.1 - d * spacing;
+                    const neg = buildCipherMesh(d, 'orange');
+                    neg.scale.setScalar(0.54);
+                    neg.position.set(xNeg, -0.65, 0);
+                    stageGroup.add(neg);
+                    floatingItems.push({ group: neg, basePos: neg.position.clone(), phase: -d * 0.4 });
+
+                    const xPos = 1.1 + d * spacing;
+                    const pos = buildCipherMesh(d, 'green');
+                    pos.scale.setScalar(0.54);
+                    pos.position.set(xPos, -0.65, 0);
+                    stageGroup.add(pos);
+                    floatingItems.push({ group: pos, basePos: pos.position.clone(), phase: d * 0.4 });
+                }
+                targetRotX = 0.08;
+                targetRotY = 0;
+                targetCamDist = window.innerWidth < 640 ? 25.5 : 20.0;
+
+            } else if (currentView === 'matrix') {
+                // MATRIZ 1–10 (5×2) + LOS DOS TAMAÑOS DE ANILLO AZUL APARTE
+                const st = currentState === 'orange' ? 'orange' : 'green';
+                const colGap = 2.05;
+                const rowGap = 2.85;
+                for (let d = 1; d <= 10; d++) {
+                    const row = d <= 5 ? 0 : 1;
+                    const col = (d - 1) % 5;
+                    const x = (col - 2) * colGap - 1.1;
+                    const y = (row === 0 ? rowGap * 0.5 : -rowGap * 0.5) - 0.65;
+                    const m = buildCipherMesh(d, st);
+                    m.scale.setScalar(0.60);
+                    m.position.set(x, y, 0);
+                    stageGroup.add(m);
+                    floatingItems.push({ group: m, basePos: m.position.clone(), phase: d * 0.45 });
+                }
+                // Anillo Pequeño y Anillo Grande a la derecha para comparar escala real
+                const smallRef = buildSmallBlueRing();
+                smallRef.position.set(5.2, 1.35, 0);
+                stageGroup.add(smallRef);
+                floatingItems.push({ group: smallRef, basePos: smallRef.position.clone(), phase: 0.2 });
+
+                const bigRef = buildBigBlueRing();
+                bigRef.scale.setScalar(0.52);
+                bigRef.position.set(5.2, -1.15, 0);
+                stageGroup.add(bigRef);
+                floatingItems.push({ group: bigRef, basePos: bigRef.position.clone(), phase: 1.5 });
+
+                targetRotX = 0.1;
+                targetRotY = 0;
+                targetCamDist = window.innerWidth < 640 ? 19.0 : 13.8;
+
+            } else {
+                // VISTA LABORATORIO (1 CIFRA O DIPOLO CON ANILLOS DE ESCALA)
+                if (currentState === 'dipole') {
+                    const asm = new THREE.Group();
+                    const joint = buildSmallBlueRing();
+                    asm.add(joint);
+                    const neg = buildCipherMesh(currentCipher, 'orange');
+                    neg.rotation.z = Math.PI / 2;
+                    neg.position.set(-(SMALL_RING_R - 0.05), 0, 0);
+                    asm.add(neg);
+                    const pos = buildCipherMesh(currentCipher, 'green');
+                    pos.rotation.z = -Math.PI / 2;
+                    pos.position.set(SMALL_RING_R - 0.05, 0, 0);
+                    asm.add(pos);
+                    stageGroup.add(asm);
+                    floatingItems.push({ group: asm, basePos: new THREE.Vector3(0, 0, 0), phase: 0 });
+                    targetCamDist = 7.4;
+                } else {
+                    const asm = buildUnitAssembly(currentCipher, currentState, scaleObj);
+                    stageGroup.add(asm);
+                    floatingItems.push({ group: asm, basePos: new THREE.Vector3(0, 0, 0), phase: 0 });
+                    targetCamDist = scaleObj.bigRing ? 9.2 : (scaleObj.mode === 'pow' ? 8.2 : 6.4);
+                }
+            }
+
+            updateUI(scaleObj);
+        }
+
+        function updateUI(scaleObj) {
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.view === currentView);
+            });
+            document.getElementById('btn-quick-dipole').classList.toggle('active', currentView === 'dipole');
+            document.getElementById('btn-quick-axis').classList.toggle('active', currentView === 'axis');
+            document.getElementById('btn-quick-matrix').classList.toggle('active', currentView === 'matrix');
+
+            document.querySelectorAll('.cipher-btn').forEach(btn => {
+                btn.classList.toggle('active', parseInt(btn.dataset.cipher, 10) === currentCipher);
+            });
+
+            document.querySelectorAll('.state-btn').forEach(btn => {
+                btn.classList.remove('active-green', 'active-orange', 'active-dipole');
+                if (btn.dataset.state === currentState) {
+                    if (currentState === 'green') btn.classList.add('active-green');
+                    else if (currentState === 'orange') btn.classList.add('active-orange');
+                    else btn.classList.add('active-dipole');
+                }
+            });
+
+            document.querySelectorAll('.scale-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.scale === currentScaleKey);
+            });
+
+            const info = CIPHERS[currentCipher];
+            document.getElementById('badge-structure').textContent = info.skel;
+
+            const expr = document.getElementById('expression-readout');
+            const desc = document.getElementById('cipher-description');
+
+            if (currentView === 'dipole') {
+                expr.textContent = `Dipolo −${currentCipher} · 🔵 · +${currentCipher}`;
+                desc.textContent = `−${currentCipher} (Octet-Truss) y +${currentCipher} (Weaire-Phelan) unidos por Anillo Pequeño con pasador.`;
+            } else if (currentView === 'axis') {
+                expr.textContent = 'Eje −10 · 0 · +10';
+                desc.textContent = 'Anillo Azul en el centro como frontera entre los dos estados.';
+            } else if (currentView === 'matrix') {
+                expr.textContent = 'Matriz 1–10 + 2 Anillos';
+                desc.textContent = 'Las 10 cifras reales junto al Anillo Pequeño y al Anillo Grande.';
+            } else if (scaleObj.mode === 'zero') {
+                expr.textContent = '0 · Anillo Pequeño';
+                desc.textContent = 'El Anillo Pequeño aislado con su pasador metálico.';
+            } else {
+                const stName = currentState === 'green' ? 'Verde' : (currentState === 'orange' ? 'Naranja' : 'Dipolo');
+                expr.textContent = `${currentCipher} (${scaleObj.label}) · ${stName}`;
+                desc.textContent = `${currentCipher} · ${info.name} — ${info.desc}`;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. EXPORTACIÓN REAL A .STL BINARIO
+         * ============================================================================
+         */
+        function exportBinarySTL() {
+            showToast('Generando .STL binario…');
+            setTimeout(() => {
+                try {
+                    const triangles = [];
+                    const scaleFactor = 20.0;
+                    const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+                    const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), norm = new THREE.Vector3();
+
+                    stageGroup.updateMatrixWorld(true);
+                    stageGroup.traverse(obj => {
+                        if (!obj.isMesh || (obj.material && obj.material.wireframe)) return;
+                        const geo = obj.geometry;
+                        const pos = geo.attributes.position;
+                        const idx = geo.index;
+                        const mat = obj.matrixWorld;
+
+                        const pushTri = (i1, i2, i3) => {
+                            vA.fromBufferAttribute(pos, i1).applyMatrix4(mat).multiplyScalar(scaleFactor);
+                            vB.fromBufferAttribute(pos, i2).applyMatrix4(mat).multiplyScalar(scaleFactor);
+                            vC.fromBufferAttribute(pos, i3).applyMatrix4(mat).multiplyScalar(scaleFactor);
+                            e1.subVectors(vB, vA);
+                            e2.subVectors(vC, vA);
+                            norm.crossVectors(e1, e2).normalize();
+                            triangles.push([norm.x, norm.y, norm.z, vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z]);
+                        };
+
+                        if (idx) {
+                            for (let i = 0; i < idx.count; i += 3) {
+                                pushTri(idx.getX(i), idx.getX(i + 1), idx.getX(i + 2));
+                            }
+                        } else {
+                            for (let i = 0; i < pos.count; i += 3) {
+                                pushTri(i, i + 1, i + 2);
+                            }
+                        }
+                    });
+
+                    const buf = new ArrayBuffer(84 + triangles.length * 50);
+                    const view = new DataView(buf);
+                    const header = `NILDA_${currentView}_${currentCipher}_${currentScaleKey}`;
+                    for (let i = 0; i < Math.min(80, header.length); i++) view.setUint8(i, header.charCodeAt(i));
+                    view.setUint32(80, triangles.length, true);
+
+                    let offset = 84;
+                    for (let i = 0; i < triangles.length; i++) {
+                        const t = triangles[i];
+                        for (let k = 0; k < 12; k++) {
+                            view.setFloat32(offset, t[k], true);
+                            offset += 4;
+                        }
+                        view.setUint16(offset, 0, true);
+                        offset += 2;
+                    }
+
+                    const blob = new Blob([buf], { type: 'application/octet-stream' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `nilda_${currentView}_${currentCipher}_${currentScaleKey}.stl`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    showToast(`✅ STL descargado (${triangles.length.toLocaleString('es-ES')} triángulos)`);
+                } catch (err) {
+                    console.error(err);
+                    showToast('❌ Error al generar el archivo .STL');
+                }
+            }, 40);
+        }
+
+        /**
+         * ============================================================================
+         * 8. CÁMARA NATIVA 360° (RATÓN + TÁCTIL + PELLIZCO)
+         * ============================================================================
+         */
+        function bindCameraControls(domEl) {
+            domEl.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                lastX = e.clientX;
+                lastY = e.clientY;
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                targetRotY += (e.clientX - lastX) * 0.008;
+                targetRotX = Math.max(-1.45, Math.min(1.45, targetRotX + (e.clientY - lastY) * 0.008));
+                lastX = e.clientX;
+                lastY = e.clientY;
+            });
+            window.addEventListener('mouseup', () => { isDragging = false; });
+
+            domEl.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                targetCamDist = Math.max(3.0, Math.min(34, targetCamDist + e.deltaY * 0.008));
+            }, { passive: false });
+
+            domEl.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    isDragging = true;
+                    lastX = e.touches[0].clientX;
+                    lastY = e.touches[0].clientY;
+                    lastPinchDist = null;
+                } else if (e.touches.length === 2) {
+                    isDragging = false;
+                    lastPinchDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                }
+            }, { passive: true });
+
+            domEl.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && isDragging) {
+                    targetRotY += (e.touches[0].clientX - lastX) * 0.009;
+                    targetRotX = Math.max(-1.45, Math.min(1.45, targetRotX + (e.touches[0].clientY - lastY) * 0.009));
+                    lastX = e.touches[0].clientX;
+                    lastY = e.touches[0].clientY;
+                } else if (e.touches.length === 2 && lastPinchDist !== null) {
+                    const d = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    targetCamDist = Math.max(3.0, Math.min(34, targetCamDist - (d - lastPinchDist) * 0.032));
+                    lastPinchDist = d;
+                }
+            }, { passive: true });
+
+            domEl.addEventListener('touchend', () => {
+                isDragging = false;
+                lastPinchDist = null;
+            }, { passive: true });
+        }
+
+        /**
+         * ============================================================================
+         * 9. INTERFAZ Y CICLO DE VIDA ROBUSTO
+         * ============================================================================
+         */
+        function applyPanelState() {
+            const panel = document.getElementById('control-panel');
+            if (!panel) return;
+            panel.style.opacity = panelOpen ? '1' : '0';
+            panel.style.transform = panelOpen ? 'translateY(0)' : 'translateY(28px)';
+            panel.style.pointerEvents = panelOpen ? 'auto' : 'none';
+        }
+
+        function initUI() {
+            const cipherGrid = document.getElementById('cipher-grid');
+            for (let i = 1; i <= 10; i++) {
+                const btn = document.createElement('button');
+                btn.dataset.cipher = i;
+                btn.textContent = i;
+                btn.className = 'cipher-btn mono py-2 rounded-xl bg-slate-900/80 border border-slate-700/70 text-xs font-bold text-slate-200 hover:border-slate-400 transition active:scale-95';
+                btn.addEventListener('click', () => {
+                    currentCipher = i;
+                    if (currentView === 'axis' || currentView === 'matrix') currentView = 'lab';
+                    rebuildScene();
+                });
+                cipherGrid.appendChild(btn);
+            }
+
+            const scaleGrid = document.getElementById('scale-grid');
+            SCALES.forEach(s => {
+                const btn = document.createElement('button');
+                btn.dataset.scale = s.key;
+                btn.textContent = s.label;
+                btn.className = 'scale-btn py-1.5 px-2.5 rounded-lg bg-slate-900/80 border border-blue-500/30 text-[11px] font-semibold text-blue-200 hover:border-blue-400 transition text-left active:scale-95';
+                btn.addEventListener('click', () => {
+                    currentScaleKey = s.key;
+                    currentView = 'lab';
+                    if (currentState === 'dipole') currentState = 'green';
+                    rebuildScene();
+                });
+                scaleGrid.appendChild(btn);
+            });
+
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentView = btn.dataset.view;
+                    if (currentView === 'dipole') currentState = 'dipole';
+                    rebuildScene();
+                });
+            });
+
+            document.querySelectorAll('.state-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentState = btn.dataset.state;
+                    if (currentState === 'dipole') currentView = 'dipole';
+                    else if (currentView === 'dipole') currentView = 'lab';
+                    rebuildScene();
+                });
+            });
+
+            document.getElementById('btn-quick-dipole').addEventListener('click', () => {
+                currentView = 'dipole';
+                currentState = 'dipole';
+                rebuildScene();
+            });
+            document.getElementById('btn-quick-axis').addEventListener('click', () => {
+                currentView = 'axis';
+                rebuildScene();
+            });
+            document.getElementById('btn-quick-matrix').addEventListener('click', () => {
+                currentView = 'matrix';
+                rebuildScene();
+            });
+
+            const togglePanel = () => { panelOpen = !panelOpen; applyPanelState(); };
+            document.getElementById('btn-quick-controls').addEventListener('click', togglePanel);
+            document.getElementById('btn-close-panel').addEventListener('click', () => { panelOpen = false; applyPanelState(); });
+
+            document.getElementById('btn-autorotate').addEventListener('click', () => {
+                autoRotate = !autoRotate;
+                document.getElementById('label-rot').textContent = autoRotate ? 'Auto-rotar: Sí' : 'Auto-rotar: No';
+            });
+
+            document.getElementById('btn-export-stl').addEventListener('click', exportBinarySTL);
+            document.getElementById('btn-quick-stl').addEventListener('click', exportBinarySTL);
+
+            applyPanelState();
+        }
+
+        function resizeRenderer() {
+            if (!renderer || !camera) return;
+            const w = window.innerWidth || document.documentElement.clientWidth || 360;
+            const h = window.innerHeight || document.documentElement.clientHeight || 640;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(w, h, false);
+        }
+
+        function initThree() {
+            if (typeof THREE === 'undefined') {
+                throw new Error('Three.js no se ha cargado correctamente.');
+            }
+            const container = document.getElementById('canvas-container');
+            const w = window.innerWidth || document.documentElement.clientWidth || 360;
+            const h = window.innerHeight || document.documentElement.clientHeight || 640;
+
+            clock = new THREE.Clock();
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 120);
+            camera.position.set(0, 0, camDist);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(w, h, false);
+            renderer.setClearColor(0x000000, 0);
+            container.innerHTML = '';
+            container.appendChild(renderer.domElement);
+
+            // Iluminación de estudio potente
+            scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+            scene.add(new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.95));
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.3);
+            keyLight.position.set(6, 10, 9);
+            scene.add(keyLight);
+
+            const rimCool = new THREE.PointLight(0x60a5fa, 1.2, 40);
+            rimCool.position.set(8, 5, -6);
+            scene.add(rimCool);
+
+            const fillWarm = new THREE.PointLight(0xfb923c, 1.1, 40);
+            fillWarm.position.set(-8, -3, 6);
+            scene.add(fillWarm);
+
+            stageGroup = new THREE.Group();
+            scene.add(stageGroup);
+
+            // Partículas ambientales
+            const pGeo = new THREE.BufferGeometry();
+            const pPos = new Float32Array(110 * 3);
+            for (let i = 0; i < pPos.length; i++) pPos[i] = (Math.random() - 0.5) * 28;
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+            ambientParticles = new THREE.Points(pGeo, new THREE.PointsMaterial({
+                color: 0x94a3b8,
+                size: 0.055,
+                transparent: true,
+                opacity: 0.38
+            }));
+            scene.add(ambientParticles);
+
+            bindCameraControls(renderer.domElement);
+            window.addEventListener('resize', resizeRenderer);
+            if (typeof ResizeObserver !== 'undefined') {
+                new ResizeObserver(resizeRenderer).observe(container);
+            }
+            setTimeout(resizeRenderer, 120);
+            setTimeout(resizeRenderer, 400);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!renderer || !scene || !camera) return;
+            const t = clock.getElapsedTime();
+
+            if (autoRotate && !isDragging) targetRotY += 0.005;
+            curRotX += (targetRotX - curRotX) * 0.08;
+            curRotY += (targetRotY - curRotY) * 0.08;
+            camDist += (targetCamDist - camDist) * 0.08;
+
+            camera.position.z = camDist;
+            stageGroup.rotation.x = curRotX;
+            stageGroup.rotation.y = curRotY;
+
+            for (let i = 0; i < floatingItems.length; i++) {
+                const it = floatingItems[i];
+                it.group.position.y = it.basePos.y + Math.sin(t * 1.15 + it.phase) * 0.12;
+            }
+            if (ambientParticles) ambientParticles.rotation.y = t * 0.012;
+
+            renderer.render(scene, camera);
+        }
+
+        function boot() {
+            try {
+                initThree();
+                initUI();
+                rebuildScene();
+                animate();
+            } catch (err) {
+                console.error(err);
+                showFatalError(err && err.message ? err.message : 'Error inicializando WebGL.');
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', boot);
+        } else {
+            boot();
+        }
+    </script>
+</body>
+</html>
+```
