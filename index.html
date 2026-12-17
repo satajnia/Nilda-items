@@ -1,711 +1,253 @@
-```html
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>NILDA — Laboratorio Celular 3D</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-    <!-- Three.js r128 & OrbitControls -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-    <style>
-        * {
-            -webkit-tap-highlight-color: transparent;
-            box-sizing: border-box;
-        }
-        html, body {
-            width: 100vw;
-            height: 100vh;
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-            background: radial-gradient(circle at 50% 42%, #133538 0%, #091d21 52%, #050f12 100%);
-            color: #f0fdfa;
-            font-family: 'Inter', sans-serif;
-            user-select: none;
-            touch-action: none;
-        }
-        .mono { font-family: 'JetBrains Mono', monospace; }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NILDA · Laboratorio 3D</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: rgba(15, 23, 42, 0.72);
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --orange: #f97316;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+    }
 
-        /* HUD Translúcido Orgánico */
-        .hud-glass {
-            background: rgba(8, 28, 32, 0.68);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            border: 1px solid rgba(94, 234, 212, 0.24);
-            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
-        }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
-        /* Etiquetas flotantes proyectadas desde el espacio 3D */
-        .node-label {
-            position: fixed;
-            left: 0;
-            top: 0;
-            transform: translate(-50%, -50%);
-            pointer-events: auto;
-            cursor: pointer;
-            transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.18s ease;
-            will-change: transform, opacity;
-            z-index: 15;
-        }
-        .node-label:hover, .node-label.is-hovered {
-            background: rgba(16, 185, 129, 0.28);
-            border-color: rgba(167, 243, 208, 0.85);
-            box-shadow: 0 0 26px rgba(52, 211, 153, 0.55);
-        }
-        .node-label .dot {
-            transition: transform 0.25s ease, box-shadow 0.25s ease;
-        }
-        .node-label:hover .dot, .node-label.is-hovered .dot {
-            transform: scale(1.35);
-            box-shadow: 0 0 12px #6ee7b7;
-        }
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.14), transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(249, 115, 22, 0.14), transparent 40%),
+        radial-gradient(circle at 50% 85%, rgba(59, 130, 246, 0.18), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem 3rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
 
-        /* Botones del dock */
-        .dock-btn {
-            transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        .dock-btn:active {
-            transform: scale(0.95);
-        }
-        @keyframes pulseGlow {
-            0%, 100% { opacity: 0.7; }
-            50% { opacity: 1; }
-        }
-        .ambient-pulse {
-            animation: pulseGlow 3.2s ease-in-out infinite;
-        }
-    </style>
+    .container {
+      width: 100%;
+      max-width: 820px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.35rem 0.9rem;
+      border-radius: 999px;
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      background: rgba(59, 130, 246, 0.12);
+      color: #93c5fd;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 0.85rem;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 6vw, 2.8rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.4rem;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.98rem;
+      max-width: 520px;
+      margin: 0 auto;
+      line-height: 1.45;
+    }
+
+    .section-title {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin: 1.8rem 0 0.9rem 0.3rem;
+    }
+
+    .bubbles {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 0.9rem;
+    }
+
+    .bubble {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      padding: 1rem 1.2rem;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      text-decoration: none;
+      color: var(--text);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .bubble:hover, .bubble:active {
+      transform: translateY(-2px) scale(1.015);
+    }
+
+    .dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .bubble-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .bubble-title {
+      font-weight: 650;
+      font-size: 0.96rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bubble-file {
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .green:hover { border-color: var(--green); box-shadow: 0 0 22px rgba(16, 185, 129, 0.28); }
+    .green .dot { background: var(--green); box-shadow: 0 0 10px var(--green); }
+
+    .orange:hover { border-color: var(--orange); box-shadow: 0 0 22px rgba(249, 115, 22, 0.28); }
+    .orange .dot { background: var(--orange); box-shadow: 0 0 10px var(--orange); }
+
+    .blue:hover { border-color: var(--blue); box-shadow: 0 0 22px rgba(59, 130, 246, 0.28); }
+    .blue .dot { background: var(--blue); box-shadow: 0 0 10px var(--blue); }
+
+    .purple:hover { border-color: var(--purple); box-shadow: 0 0 22px rgba(139, 92, 246, 0.28); }
+    .purple .dot { background: var(--purple); box-shadow: 0 0 10px var(--purple); }
+
+    footer {
+      margin-top: 2.5rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    footer a {
+      color: #93c5fd;
+      text-decoration: none;
+    }
+  </style>
 </head>
 <body>
-
-    <!-- LIENZO 3D AL 100% -->
-    <div id="canvas-container" class="fixed inset-0 w-screen h-screen z-0"></div>
-
-    <!-- CAPA DE ETIQUETAS 3D PROYECTADAS -->
-    <div id="labels-layer" class="fixed inset-0 pointer-events-none z-10"></div>
-
-    <!-- CABECERA MINIMALISTA SUPERIOR -->
-    <header class="fixed top-4 left-4 right-4 z-20 flex items-start justify-between pointer-events-none">
-        <div class="hud-glass rounded-2xl px-4 py-3 pointer-events-auto max-w-xs sm:max-w-sm">
-            <div class="flex items-center gap-2.5">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-300 shadow-[0_0_12px_#6ee7b7] ambient-pulse"></span>
-                <h1 class="text-base sm:text-lg font-extrabold tracking-widest text-emerald-50 leading-none">NILDA</h1>
-                <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-400/15 text-emerald-200 border border-emerald-300/30">
-                    Espuma 3D
-                </span>
-            </div>
-            <p class="text-[11px] text-teal-100/75 mt-1.5 leading-snug">
-                Laboratorio Celular · Arrastra para girar 360° y pulsa cualquier burbuja para entrar.
-            </p>
-        </div>
-
-        <!-- Nota discreta para GitHub Pages -->
-        <div class="hidden sm:flex hud-glass rounded-2xl px-3.5 py-2.5 pointer-events-auto items-center gap-2 text-[11px] text-teal-100/80">
-            <span>📁</span>
-            <span>Guarda como <code class="mono font-semibold text-emerald-300">index.html</code> junto a tus otros archivos en GitHub</span>
-        </div>
+  <main class="container">
+    <header>
+      <div class="badge">Sistema NILDA</div>
+      <h1>Laboratorio 3D</h1>
+      <p class="subtitle">Números en equilibrio, anillos azules y ondas tridimensionales listas para explorar.</p>
     </header>
 
-    <!-- DOCK INFERIOR FLOTANTE MINIMALISTA -->
-    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-2">
-        <div class="hud-glass rounded-2xl p-1.5 flex items-center gap-1.5 shadow-2xl">
-            <button id="btn-explode" class="dock-btn px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-300 via-teal-300 to-emerald-400 text-slate-950 font-bold text-xs sm:text-sm flex items-center gap-2 shadow-lg hover:brightness-105">
-                <span id="icon-explode">💥</span>
-                <span id="text-explode">Explotar</span>
-            </button>
-
-            <button id="btn-reset" class="dock-btn px-3 py-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-800/80 border border-emerald-400/25 text-emerald-100 font-semibold text-xs flex items-center gap-1.5" title="Centrar vista">
-                <span>🎯</span>
-                <span class="hidden sm:inline">Centrar</span>
-            </button>
-        </div>
-    </div>
-
-    <!-- TOAST / CONFIRMACIÓN DE NAVEGACIÓN -->
-    <div id="nav-toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-30 hud-glass rounded-2xl px-4 py-3 flex items-center gap-3 text-xs border-emerald-300/50 shadow-2xl max-w-[92vw]">
-        <div class="min-w-0">
-            <div class="font-bold text-emerald-200 truncate" id="toast-title">Abriendo simulación…</div>
-            <div class="text-[10px] text-teal-100/75 mono truncate" id="toast-url"></div>
-        </div>
-        <button id="toast-newtab" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-400/20 hover:bg-emerald-400/35 border border-emerald-300/40 text-emerald-100 font-semibold text-[11px] transition">
-            Nueva pestaña
-        </button>
-    </div>
-
-    <script>
-        /**
-         * ============================================================================
-         * 1. DATOS DE LOS 4 NODOS DEL REPOSITORIO NILDA
-         * ============================================================================
-         */
-        const REPO_NODES = [
-            {
-                id: 'n1',
-                title: '1→10 (ES)',
-                subtitle: 'Simulación base 1 al 10',
-                url: '1→10es.html',
-                color: 0x6ee7b7,
-                orbitRadius: 4.35,
-                explodeRadius: 7.4,
-                baseAngle: 0.45,
-                elevation: 1.85,
-                speed: 0.22
-            },
-            {
-                id: 'n2',
-                title: '3D 1→10',
-                subtitle: 'Código espacial 5×2',
-                url: '3D_1→10.html',
-                color: 0x34d399,
-                orbitRadius: 4.55,
-                explodeRadius: 7.8,
-                baseAngle: 2.02,
-                elevation: 0.35,
-                speed: 0.19
-            },
-            {
-                id: 'n3',
-                title: 'Ciphers 1–10',
-                subtitle: 'Cifras celulares Weaire-Phelan',
-                url: 'ciphers1to10.html',
-                color: 0x2dd4bf,
-                orbitRadius: 4.45,
-                explodeRadius: 7.5,
-                baseAngle: 3.58,
-                elevation: -1.1,
-                speed: 0.24
-            },
-            {
-                id: 'n4',
-                title: 'Organic Ciphers',
-                subtitle: 'Cifras orgánicas sin esquinas',
-                url: 'orgcyphers.html',
-                color: 0xa7f3d0,
-                orbitRadius: 4.35,
-                explodeRadius: 7.3,
-                baseAngle: 5.15,
-                elevation: 1.15,
-                speed: 0.21
-            }
-        ];
-
-        let scene, camera, renderer, controls;
-        let nildaGroup, ambientBubbles;
-        let nildaFoamBubbles = []; // { mesh, basePos, phase, amp }
-        let interactiveNodes = []; // { data, group, orb, halo, tether, labelEl, hoverScale, currentPos }
-        let isExploded = false;
-        let explodeFactor = 0.0; // 0 = reunido orbitando, 1 = explotado hacia el espacio
-        let hoveredNode = null;
-        let pointer = new THREE.Vector2(-999, -999);
-        let raycaster = new THREE.Raycaster();
-        let clock = new THREE.Clock();
-        let pendingNavUrl = null;
-        let navTimer = null;
-
-        /**
-         * ============================================================================
-         * 2. ESCULTURA DE "NILDA" — FIGURA HUMANOIDE DE ESPUMA CELULAR WEAIRE-PHELAN
-         * ============================================================================
-         */
-        function buildNildaFoamFigure() {
-            nildaGroup = new THREE.Group();
-
-            // Paleta perlada / esmeralda iridiscente translúcida
-            const bubbleMaterials = [
-                new THREE.MeshPhysicalMaterial({
-                    color: 0xd1fae5,
-                    emissive: 0x059669,
-                    emissiveIntensity: 0.16,
-                    roughness: 0.16,
-                    metalness: 0.05,
-                    transmission: 0.55,
-                    transparent: true,
-                    opacity: 0.78,
-                    clearcoat: 1.0,
-                    clearcoatRoughness: 0.08
-                }),
-                new THREE.MeshPhysicalMaterial({
-                    color: 0x6ee7b7,
-                    emissive: 0x047857,
-                    emissiveIntensity: 0.22,
-                    roughness: 0.2,
-                    metalness: 0.06,
-                    transmission: 0.45,
-                    transparent: true,
-                    opacity: 0.82,
-                    clearcoat: 0.9,
-                    clearcoatRoughness: 0.12
-                }),
-                new THREE.MeshPhysicalMaterial({
-                    color: 0xecfeff,
-                    emissive: 0x0d9488,
-                    emissiveIntensity: 0.15,
-                    roughness: 0.12,
-                    metalness: 0.08,
-                    transmission: 0.65,
-                    transparent: true,
-                    opacity: 0.72,
-                    clearcoat: 1.0,
-                    clearcoatRoughness: 0.06
-                })
-            ];
-
-            const sharedSphereGeo = new THREE.SphereGeometry(1, 20, 18);
-
-            function addFoamBubble(x, y, z, r, matIdx = 0) {
-                const mesh = new THREE.Mesh(sharedSphereGeo, bubbleMaterials[matIdx % bubbleMaterials.length]);
-                mesh.scale.setScalar(r);
-                mesh.position.set(x, y, z);
-                nildaGroup.add(mesh);
-                nildaFoamBubbles.push({
-                    mesh,
-                    basePos: new THREE.Vector3(x, y, z),
-                    baseScale: r,
-                    phase: Math.random() * Math.PI * 2,
-                    amp: 0.02 + Math.random() * 0.035
-                });
-            }
-
-            // 1. Cabeza orgánica de burbujas agrupadas
-            addFoamBubble(0, 2.08, 0, 0.52, 2);
-            const headCluster = 11;
-            for (let i = 0; i < headCluster; i++) {
-                const theta = (i / headCluster) * Math.PI * 2;
-                const phi = Math.acos(1 - 2 * ((i + 0.5) / headCluster));
-                const rx = 0.34 * Math.sin(phi) * Math.cos(theta);
-                const ry = 0.38 * Math.cos(phi);
-                const rz = 0.32 * Math.sin(phi) * Math.sin(theta);
-                addFoamBubble(rx, 2.08 + ry, rz, 0.18 + Math.random() * 0.11, i % 3);
-            }
-
-            // 2. Cuello suave
-            addFoamBubble(0, 1.48, 0, 0.24, 1);
-            addFoamBubble(0.11, 1.42, 0.08, 0.16, 2);
-            addFoamBubble(-0.11, 1.42, -0.06, 0.16, 0);
-
-            // 3. Torso celular redondeado (inspirado en racimo Weaire-Phelan)
-            const torsoRings = [
-                { y: 1.12, rx: 0.68, rz: 0.44, count: 9, r: 0.27 },
-                { y: 0.72, rx: 0.56, rz: 0.40, count: 8, r: 0.25 },
-                { y: 0.30, rx: 0.44, rz: 0.34, count: 7, r: 0.23 },
-                { y: -0.10, rx: 0.50, rz: 0.38, count: 8, r: 0.24 },
-                { y: -0.44, rx: 0.42, rz: 0.32, count: 6, r: 0.22 }
-            ];
-            torsoRings.forEach((ring, ri) => {
-                // Burbuja nuclear interior translúcida
-                addFoamBubble(0, ring.y, 0, ring.r * 1.45, 2);
-                for (let i = 0; i < ring.count; i++) {
-                    const a = (i / ring.count) * Math.PI * 2 + ri * 0.45;
-                    addFoamBubble(
-                        Math.cos(a) * ring.rx * 0.68,
-                        ring.y + (Math.random() - 0.5) * 0.1,
-                        Math.sin(a) * ring.rz * 0.68,
-                        ring.r * (0.85 + Math.random() * 0.3),
-                        (i + ri) % 3
-                    );
-                }
-            });
-
-            // 4. Brazos flotantes suaves en curva abierta (izq y der)
-            [-1, 1].forEach(side => {
-                const armPts = [
-                    [side * 0.88, 1.10, 0.04, 0.26],
-                    [side * 1.18, 0.84, 0.12, 0.22],
-                    [side * 1.42, 0.48, 0.24, 0.20],
-                    [side * 1.56, 0.08, 0.38, 0.18],
-                    [side * 1.66, -0.26, 0.52, 0.15]
-                ];
-                armPts.forEach((p, idx) => {
-                    addFoamBubble(p[0], p[1], p[2], p[3], (idx + (side > 0 ? 1 : 0)) % 3);
-                    // Microburbuja satélite para textura de espuma
-                    addFoamBubble(p[0] + side * 0.14, p[1] + 0.09, p[2] - 0.08, p[3] * 0.55, 2);
-                });
-            });
-
-            // 5. Piernas flotantes ingrávidas (ligeramente separadas y curvadas)
-            [-1, 1].forEach(side => {
-                const legPts = [
-                    [side * 0.36, -0.78, 0.02, 0.26],
-                    [side * 0.42, -1.22, 0.08, 0.23],
-                    [side * 0.46, -1.68, 0.04, 0.20],
-                    [side * 0.44, -2.14, -0.06, 0.18],
-                    [side * 0.46, -2.52, -0.02, 0.14]
-                ];
-                legPts.forEach((p, idx) => {
-                    addFoamBubble(p[0], p[1], p[2], p[3], (idx + 1) % 3);
-                    addFoamBubble(p[0] - side * 0.12, p[1] + 0.08, p[2] + 0.1, p[3] * 0.52, 0);
-                });
-            });
-
-            // Sutil aura luminosa interior del corazón de Nilda
-            const heartLight = new THREE.PointLight(0x34d399, 1.8, 12);
-            heartLight.position.set(0, 0.6, 0);
-            nildaGroup.add(heartLight);
-
-            scene.add(nildaGroup);
-        }
-
-        /**
-         * ============================================================================
-         * 3. NODOS ORBITALES INTERACTIVOS (4 ENLACES A LAS SIMULACIONES)
-         * ============================================================================
-         */
-        function buildInteractiveNodes() {
-            const labelsLayer = document.getElementById('labels-layer');
-            const orbGeo = new THREE.SphereGeometry(0.46, 28, 24);
-            const haloGeo = new THREE.SphereGeometry(0.62, 20, 18);
-            const wireGeo = new THREE.IcosahedronGeometry(0.51, 1);
-
-            REPO_NODES.forEach((data) => {
-                const group = new THREE.Group();
-
-                const orbMat = new THREE.MeshPhysicalMaterial({
-                    color: data.color,
-                    emissive: data.color,
-                    emissiveIntensity: 0.28,
-                    roughness: 0.14,
-                    metalness: 0.05,
-                    transmission: 0.45,
-                    transparent: true,
-                    opacity: 0.88,
-                    clearcoat: 1.0
-                });
-                const orb = new THREE.Mesh(orbGeo, orbMat);
-                orb.userData = { nodeId: data.id };
-                group.add(orb);
-
-                // Malla celular sutil que envuelve cada burbuja-enlace
-                const wireMat = new THREE.MeshBasicMaterial({
-                    color: 0xecfdf5,
-                    wireframe: true,
-                    transparent: true,
-                    opacity: 0.34
-                });
-                const wire = new THREE.Mesh(wireGeo, wireMat);
-                group.add(wire);
-
-                // Halo suave exterior
-                const haloMat = new THREE.MeshBasicMaterial({
-                    color: data.color,
-                    transparent: true,
-                    opacity: 0.16,
-                    depthWrite: false
-                });
-                const halo = new THREE.Mesh(haloGeo, haloMat);
-                group.add(halo);
-
-                scene.add(group);
-
-                // Filamento / enlace luminoso que conecta Nilda con la burbuja
-                const tetherGeo = new THREE.BufferGeometry().setFromPoints([
-                    new THREE.Vector3(0, 0.5, 0),
-                    new THREE.Vector3(0, 0.5, 0)
-                ]);
-                const tetherMat = new THREE.LineBasicMaterial({
-                    color: 0x5eead4,
-                    transparent: true,
-                    opacity: 0.32
-                });
-                const tether = new THREE.Line(tetherGeo, tetherMat);
-                scene.add(tether);
-
-                // Etiqueta HTML proyectada en 3D (clicable con ratón y toque)
-                const labelEl = document.createElement('button');
-                labelEl.type = 'button';
-                labelEl.className = 'node-label hud-glass rounded-2xl px-3.5 py-2 text-left flex items-center gap-2.5 max-w-[200px]';
-                labelEl.innerHTML = `
-                    <span class="dot w-2.5 h-2.5 rounded-full shrink-0" style="background:#${data.color.toString(16).padStart(6, '0')}; box-shadow:0 0 10px #${data.color.toString(16).padStart(6, '0')}"></span>
-                    <span class="min-w-0">
-                        <span class="block text-xs font-bold text-emerald-50 leading-tight truncate">${data.title}</span>
-                        <span class="block text-[10px] text-teal-100/75 leading-tight truncate">${data.subtitle}</span>
-                    </span>
-                `;
-
-                const nodeObj = {
-                    data,
-                    group,
-                    orb,
-                    wire,
-                    halo,
-                    tether,
-                    labelEl,
-                    angle: data.baseAngle,
-                    hoverScale: 1.0,
-                    currentPos: new THREE.Vector3()
-                };
-
-                labelEl.addEventListener('mouseenter', () => setHoveredNode(nodeObj));
-                labelEl.addEventListener('mouseleave', () => setHoveredNode(null));
-                labelEl.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    navigateToNode(nodeObj);
-                });
-
-                labelsLayer.appendChild(labelEl);
-                interactiveNodes.push(nodeObj);
-            });
-        }
-
-        function setHoveredNode(nodeObj) {
-            hoveredNode = nodeObj;
-            document.body.style.cursor = nodeObj ? 'pointer' : 'default';
-            interactiveNodes.forEach(n => {
-                n.labelEl.classList.toggle('is-hovered', n === nodeObj);
-            });
-        }
-
-        function navigateToNode(nodeObj) {
-            const url = nodeObj.data.url;
-            pendingNavUrl = url;
-
-            const toast = document.getElementById('nav-toast');
-            document.getElementById('toast-title').textContent = `Abriendo ${nodeObj.data.title}…`;
-            document.getElementById('toast-url').textContent = url;
-            toast.classList.remove('hidden');
-
-            clearTimeout(navTimer);
-            navTimer = setTimeout(() => {
-                window.location.href = url;
-            }, 380);
-        }
-
-        /**
-         * ============================================================================
-         * 4. BURBUJAS AMBIENTALES ACUÁTICAS / ESPACIALES
-         * ============================================================================
-         */
-        function buildAmbientBubbles() {
-            const count = 130;
-            const geo = new THREE.BufferGeometry();
-            const positions = new Float32Array(count * 3);
-            for (let i = 0; i < count; i++) {
-                const r = 6 + Math.random() * 18;
-                const theta = Math.random() * Math.PI * 2;
-                const phi = Math.acos(2 * Math.random() - 1);
-                positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-                positions[i * 3 + 1] = r * Math.cos(phi);
-                positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-            }
-            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-            const mat = new THREE.PointsMaterial({
-                color: 0x99f6e4,
-                size: 0.11,
-                transparent: true,
-                opacity: 0.42
-            });
-            ambientBubbles = new THREE.Points(geo, mat);
-            scene.add(ambientBubbles);
-        }
-
-        /**
-         * ============================================================================
-         * 5. INICIALIZACIÓN DE ESCENA Y EVENTOS
-         * ============================================================================
-         */
-        function init() {
-            scene = new THREE.Scene();
-            scene.fog = new THREE.FogExp2(0x071a1e, 0.032);
-
-            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 120);
-            camera.position.set(0, 0.9, window.innerWidth < 640 ? 13.5 : 10.6);
-
-            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            renderer.toneMappingExposure = 1.22;
-            document.getElementById('canvas-container').appendChild(renderer.domElement);
-
-            // Control orbital libre 360° sin suelo fijo
-            controls = new THREE.OrbitControls(camera, renderer.domElement);
-            controls.enableDamping = true;
-            controls.dampingFactor = 0.06;
-            controls.minDistance = 4.2;
-            controls.maxDistance = 26;
-            controls.minPolarAngle = 0;
-            controls.maxPolarAngle = Math.PI;
-            controls.target.set(0, 0.15, 0);
-
-            // Iluminación serena acuática / esmeralda
-            scene.add(new THREE.AmbientLight(0xe6fffa, 0.95));
-
-            const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
-            keyLight.position.set(7, 12, 9);
-            scene.add(keyLight);
-
-            const fillLight = new THREE.DirectionalLight(0x5eead4, 0.85);
-            fillLight.position.set(-8, -5, 6);
-            scene.add(fillLight);
-
-            const rimLight = new THREE.PointLight(0x34d399, 1.9, 40);
-            rimLight.position.set(0, 5, -9);
-            scene.add(rimLight);
-
-            buildNildaFoamFigure();
-            buildInteractiveNodes();
-            buildAmbientBubbles();
-
-            // Raycasting para hover y clic en los orbes 3D
-            renderer.domElement.addEventListener('pointermove', onPointerMove);
-            renderer.domElement.addEventListener('click', onCanvasClick);
-
-            // Botón Explotar / Reunir
-            document.getElementById('btn-explode').addEventListener('click', () => {
-                isExploded = !isExploded;
-                document.getElementById('icon-explode').textContent = isExploded ? '🧲' : '💥';
-                document.getElementById('text-explode').textContent = isExploded ? 'Reunir' : 'Explotar';
-            });
-
-            // Botón Centrar cámara
-            document.getElementById('btn-reset').addEventListener('click', () => {
-                camera.position.set(0, 0.9, window.innerWidth < 640 ? 13.5 : 10.6);
-                controls.target.set(0, 0.15, 0);
-                controls.update();
-            });
-
-            // Opción "Nueva pestaña" en el toast
-            document.getElementById('toast-newtab').addEventListener('click', (e) => {
-                e.stopPropagation();
-                clearTimeout(navTimer);
-                if (pendingNavUrl) window.open(pendingNavUrl, '_blank', 'noopener');
-                document.getElementById('nav-toast').classList.add('hidden');
-            });
-
-            window.addEventListener('resize', () => {
-                camera.aspect = window.innerWidth / window.innerHeight;
-                camera.updateProjectionMatrix();
-                renderer.setSize(window.innerWidth, window.innerHeight);
-            });
-        }
-
-        function onPointerMove(e) {
-            pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-            pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
-
-            raycaster.setFromCamera(pointer, camera);
-            const orbs = interactiveNodes.map(n => n.orb);
-            const hits = raycaster.intersectObjects(orbs, false);
-            if (hits.length > 0) {
-                const hitId = hits[0].object.userData.nodeId;
-                const found = interactiveNodes.find(n => n.data.id === hitId);
-                if (found) setHoveredNode(found);
-            } else if (hoveredNode && !hoveredNode.labelEl.matches(':hover')) {
-                setHoveredNode(null);
-            }
-        }
-
-        function onCanvasClick() {
-            raycaster.setFromCamera(pointer, camera);
-            const orbs = interactiveNodes.map(n => n.orb);
-            const hits = raycaster.intersectObjects(orbs, false);
-            if (hits.length > 0) {
-                const hitId = hits[0].object.userData.nodeId;
-                const found = interactiveNodes.find(n => n.data.id === hitId);
-                if (found) navigateToNode(found);
-            }
-        }
-
-        /**
-         * ============================================================================
-         * 6. BUCLE DE ANIMACIÓN INGRÁVIDA Y PROYECCIÓN 3D→2D DE ETIQUETAS
-         * ============================================================================
-         */
-        const tempProj = new THREE.Vector3();
-
-        function animate() {
-            const dt = Math.min(clock.getDelta(), 0.05);
-            const t = clock.getElapsedTime();
-
-            // Interpolar suavemente el estado Explotar / Reunir
-            const targetExplode = isExploded ? 1.0 : 0.0;
-            explodeFactor += (targetExplode - explodeFactor) * Math.min(1, dt * 3.5);
-
-            // Respiración y flotación de Nilda
-            if (nildaGroup) {
-                nildaGroup.position.y = Math.sin(t * 0.9) * 0.18;
-                nildaGroup.rotation.y = Math.sin(t * 0.35) * 0.14;
-                for (let i = 0; i < nildaFoamBubbles.length; i++) {
-                    const b = nildaFoamBubbles[i];
-                    const pulse = 1 + Math.sin(t * 1.6 + b.phase) * b.amp;
-                    b.mesh.scale.setScalar(b.baseScale * pulse);
-                    // Al explotar, las burbujas de Nilda se expanden suavemente
-                    const spread = 1 + explodeFactor * 0.28;
-                    b.mesh.position.set(
-                        b.basePos.x * spread,
-                        b.basePos.y * (1 + explodeFactor * 0.08),
-                        b.basePos.z * spread
-                    );
-                }
-            }
-
-            // Actualizar nodos orbitales, filamentos y etiquetas HTML
-            const w = window.innerWidth;
-            const h = window.innerHeight;
-
-            interactiveNodes.forEach((n, idx) => {
-                const isHover = hoveredNode === n;
-                if (!isHover) {
-                    n.angle += n.data.speed * dt * (1 - explodeFactor * 0.45);
-                }
-
-                const r = THREE.MathUtils.lerp(n.data.orbitRadius, n.data.explodeRadius, explodeFactor);
-                const x = Math.cos(n.angle) * r;
-                const z = Math.sin(n.angle) * r * 0.85;
-                const y = n.data.elevation * (1 + explodeFactor * 0.45) + Math.sin(t * 1.1 + idx * 1.7) * 0.32;
-
-                n.currentPos.set(x, y, z);
-                n.group.position.copy(n.currentPos);
-                n.wire.rotation.y += dt * (isHover ? 1.2 : 0.35);
-                n.wire.rotation.x += dt * 0.18;
-
-                // Escala e intensidad luminosa en hover
-                const targetScale = isHover ? 1.32 : 1.0;
-                n.hoverScale += (targetScale - n.hoverScale) * Math.min(1, dt * 10);
-                n.group.scale.setScalar(n.hoverScale);
-                n.orb.material.emissiveIntensity = isHover ? 0.85 : 0.28;
-                n.halo.material.opacity = isHover ? 0.36 : 0.16;
-
-                // Actualizar filamento hacia el corazón de Nilda
-                const anchor = new THREE.Vector3(0, 0.5 + (nildaGroup ? nildaGroup.position.y : 0), 0);
-                const tPos = n.tether.geometry.attributes.position;
-                tPos.setXYZ(0, anchor.x, anchor.y, anchor.z);
-                tPos.setXYZ(1, x, y, z);
-                tPos.needsUpdate = true;
-                n.tether.material.opacity = isHover ? 0.85 : (isExploded ? 0.22 : 0.36);
-                n.tether.material.color.setHex(isHover ? 0xa7f3d0 : 0x5eead4);
-
-                // Proyección 3D → 2D de la etiqueta HTML
-                tempProj.copy(n.currentPos);
-                tempProj.y += 0.82 * n.hoverScale;
-                tempProj.project(camera);
-
-                const sx = (tempProj.x * 0.5 + 0.5) * w;
-                const sy = (-tempProj.y * 0.5 + 0.5) * h;
-
-                if (tempProj.z < 1) {
-                    n.labelEl.style.opacity = '1';
-                    n.labelEl.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -50%) scale(${isHover ? 1.08 : 1})`;
-                } else {
-                    n.labelEl.style.opacity = '0';
-                }
-            });
-
-            if (ambientBubbles) {
-                ambientBubbles.rotation.y = t * 0.018;
-            }
-
-            controls.update();
-            renderer.render(scene, camera);
-        }
-
-        window.onload = function () {
-            init();
-            renderer.setAnimationLoop(animate);
-        };
-    </script>
+    <div class="section-title">Números y Anillos</div>
+    <section class="bubbles">
+      <a class="bubble green" href="./1%E2%86%9210es.html">
+        <span class="dot"></span>
+        <span class="bubble-text">
+          <span class="bubble-title">1 → 10 (ES)</span>
+          <span class="bubble-file">1→10es.html</span>
+        </span>
+      </a>
+
+      <a class="bubble green" href="./3D_1%E2%86%9210.html">
+        <span class="dot"></span>
+        <span class="bubble-text">
+          <span class="bubble-title">3D · 1 → 10</span>
+          <span class="bubble-file">3D_1→10.html</span>
+        </span>
+      </a>
+
+      <a class="bubble orange" href="./ciphers1to10.html">
+        <span class="dot"></span>
+        <span class="bubble-text">
+          <span class="bubble-title">Ciphers 1 to 10</span>
+          <span class="bubble-file">ciphers1to10.html</span>
+        </span>
+      </a>
+
+      <a class="bubble orange" href="./cyphers0o.html">
+        <span class="dot"></span>
+        <span class="bubble-text">
+          <span class="bubble-title">Cyphers 0o</span>
+          <span class="bubble-file">cyphers0o.html</span>
+        </span>
+      </a>
+
+      <a class="bubble green" href="./orgcyphers.html">
+        <span class="dot"></span>
+        <span class="bubble-text">
+          <span class="bubble-title">Org Cyphers</span>
+          <span class="bubble-file">orgcyphers.html</span>
+        </span>
+      </a>
+
+      <a class="bubble blue" href="./cypher0o.md">
+        <span class="dot"></span>
+        <span class="bubble-text">
+          <span class="bubble-title">Manual Cypher 0o</span>
+          <span class="bubble-file">cypher0o.md</span>
+        </span>
+      </a>
+    </section>
+
+    <div class="section-title">Ondas y Física 3D</div>
+    <section class="bubbles">
+      <a class="bubble blue" href="./ondasRadio.html">
+        <span class="dot"></span>
+        <span class="bubble-text">
+          <span class="bubble-title">Ondas de Radio</span>
+          <span class="bubble-file">ondasRadio.html</span>
+        </span>
+      </a>
+
+      <a class="bubble orange" href="./laserYondasEM.html">
+        <span class="dot"></span>
+        <span class="bubble-text">
+          <span class="bubble-title">Láser y Ondas EM</span>
+          <span class="bubble-file">laserYondasEM.html</span>
+        </span>
+      </a>
+
+      <a class="bubble purple" href="./Ondas%20q%20cream%20CAOS.html">
+        <span class="dot"></span>
+        <span class="bubble-text">
+          <span class="bubble-title">Ondas que crean CAOS</span>
+          <span class="bubble-file">Ondas q cream CAOS.html</span>
+        </span>
+      </a>
+    </section>
+
+    <footer>
+      <a href="./README.md">README.md</a> · <a href="./LICENSE">LICENSE</a>
+    </footer>
+  </main>
 </body>
 </html>
-```
