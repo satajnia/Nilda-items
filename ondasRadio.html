@@ -1,0 +1,1080 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NILDA — Ondas 3D y Propagación Electromagnética</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js r128 desde CDN (sin OrbitControls externo) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 42%, #0f172a 0%, #0b1120 55%, #070b14 100%);
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            touch-action: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .hud-glass {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+        }
+        .drawer-transition {
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+        }
+        .quick-btn.active {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.38), rgba(16, 185, 129, 0.28));
+            border-color: rgba(147, 197, 253, 0.8);
+            color: #eff6ff;
+            box-shadow: 0 0 14px rgba(59, 130, 246, 0.35);
+        }
+        .mode-btn.active {
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            color: #eff6ff;
+            font-weight: 700;
+            border-color: #93c5fd;
+            box-shadow: 0 0 14px rgba(59, 130, 246, 0.48);
+        }
+        .preset-btn.active {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: #022c22;
+            font-weight: 800;
+            border-color: #6ee7b7;
+            box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
+        }
+        .pol-btn.active {
+            background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+            color: #431407;
+            font-weight: 800;
+            border-color: #fdba74;
+            box-shadow: 0 0 14px rgba(249, 115, 22, 0.45);
+        }
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            touch-action: none;
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(51, 65, 85, 0.9);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+            border: 2px solid #eff6ff;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.65);
+            cursor: pointer;
+        }
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 99px; }
+    </style>
+</head>
+<body>
+
+    <!-- LIENZO 3D AL 100% -->
+    <div id="canvas-container" class="fixed inset-0 w-screen h-screen z-0"></div>
+
+    <!-- PANTALLA DE FALLBACK VISIBLE SI WEBGL O THREE.JS FALLAN -->
+    <div id="error-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-[#070b14]/95">
+        <div class="hud-glass rounded-3xl p-6 max-w-sm text-center border border-red-500/40">
+            <div class="text-3xl mb-2">⚠️</div>
+            <h2 class="text-base font-bold text-red-300 mb-2">No se pudo iniciar la escena 3D</h2>
+            <p id="error-message" class="text-xs text-slate-300 leading-relaxed mb-4">
+                Comprueba que tu navegador tiene WebGL activado y conexión para cargar Three.js.
+            </p>
+            <button onclick="location.reload()" class="px-5 py-2.5 rounded-full bg-blue-500 text-white text-xs font-bold active:scale-95 transition">
+                Reintentar
+            </button>
+        </div>
+    </div>
+
+    <!-- CABECERA COMPACTA SUPERIOR -->
+    <header class="fixed top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <div class="hud-glass rounded-full px-3.5 py-2 pointer-events-auto flex items-center gap-2 max-w-[92vw] overflow-hidden">
+            <div class="flex items-center gap-1 shrink-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_#f97316]"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-blue-500 shadow-[0_0_8px_#3b82f6]"></span>
+            </div>
+            <span class="text-xs font-extrabold tracking-wide text-slate-100 shrink-0">NILDA · Ondas 3D</span>
+            <span class="text-slate-600 text-xs shrink-0">·</span>
+            <span id="mode-badge" class="mono text-[11px] font-semibold text-blue-200 truncate">
+                Esfera Expansiva
+            </span>
+        </div>
+    </header>
+
+    <!-- BARRA INFERIOR DE ACCESO RÁPIDO (4 BOTONES) -->
+    <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 hud-glass rounded-full p-1.5 shadow-2xl max-w-[96vw] overflow-x-auto">
+        <button id="btn-quick-sphere" class="quick-btn active px-3.5 py-2.5 rounded-full bg-slate-800/80 border border-slate-600/40 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 active:scale-95 whitespace-nowrap">
+            <span>🫧</span>
+            <span>Esfera</span>
+        </button>
+        <button id="btn-quick-em" class="quick-btn px-3.5 py-2.5 rounded-full bg-slate-800/80 border border-slate-600/40 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 active:scale-95 whitespace-nowrap">
+            <span>〰️</span>
+            <span>EM 3D</span>
+        </button>
+        <button id="btn-quick-play" class="quick-btn px-3.5 py-2.5 rounded-full bg-slate-800/80 border border-slate-600/40 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 active:scale-95 whitespace-nowrap">
+            <span id="quick-play-icon">⏸️</span>
+            <span id="quick-play-label">Pausa</span>
+        </button>
+        <button id="btn-quick-controls" class="quick-btn px-3.5 py-2.5 rounded-full bg-slate-800/80 border border-slate-600/40 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 active:scale-95 whitespace-nowrap">
+            <span>⚙️</span>
+            <span>Controles</span>
+        </button>
+    </nav>
+
+    <!-- CAJÓN DE CONTROLES COLAPSABLE (OCULTO POR DEFECTO) -->
+    <aside id="control-panel" class="drawer-transition fixed bottom-0 left-0 right-0 sm:bottom-4 sm:left-auto sm:right-4 sm:top-16 sm:w-80 max-h-[82vh] sm:max-h-[calc(100vh-5rem)] hud-glass rounded-t-3xl sm:rounded-3xl p-4 z-30 flex flex-col gap-3.5 overflow-y-auto shadow-2xl" style="opacity: 0; transform: translateY(28px); pointer-events: none;">
+        <!-- Cabecera del cajón -->
+        <div class="flex items-center justify-between pb-2 border-b border-slate-700/50">
+            <div class="min-w-0">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-100">Controles · Ondas 3D</h2>
+                <p id="panel-subtitle" class="text-[10px] text-slate-400 truncate mt-0.5">
+                    Expansión esférica y atenuación 1/r² en el espacio.
+                </p>
+            </div>
+            <button id="btn-close-panel" class="w-8 h-8 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-base font-bold shrink-0 ml-2 active:scale-95 transition" aria-label="Cerrar controles">
+                ×
+            </button>
+        </div>
+
+        <!-- 1. Selector de Modo -->
+        <div>
+            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">1. Modo de Simulación</span>
+            <div class="grid grid-cols-2 gap-1.5">
+                <button data-mode="sphere" class="mode-btn active py-2.5 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 transition active:scale-95">
+                    🫧 Esfera Expansiva
+                </button>
+                <button data-mode="em" class="mode-btn py-2.5 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 transition active:scale-95">
+                    〰️ Onda EM 3D
+                </button>
+            </div>
+        </div>
+
+        <!-- 2A. Presets de Esfera Expansiva -->
+        <div id="section-sphere" class="flex flex-col gap-2.5">
+            <div>
+                <span class="block text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-1.5">2. Tipo de Señal</span>
+                <div class="grid grid-cols-1 gap-1.5">
+                    <button data-preset="bluetooth" class="preset-btn py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 transition flex items-center justify-between active:scale-95">
+                        <span>Bluetooth (Corto alcance)</span>
+                        <span class="text-[10px] mono opacity-80">2,4 GHz</span>
+                    </button>
+                    <button data-preset="radio" class="preset-btn active py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 transition flex items-center justify-between active:scale-95">
+                        <span>Radio / TV (Medio alcance)</span>
+                        <span class="text-[10px] mono opacity-80">FM / UHF</span>
+                    </button>
+                    <button data-preset="cosmic" class="preset-btn py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 transition flex items-center justify-between active:scale-95">
+                        <span>Espacio / Cósmica (Largo)</span>
+                        <span class="text-[10px] mono opacity-80">Alta E</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Lectura compacta en vivo -->
+            <div class="rounded-2xl bg-slate-950/65 border border-slate-700/60 p-3 flex flex-col gap-2">
+                <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-slate-400">Tipo de señal</span>
+                    <span id="readout-type" class="font-bold text-slate-100">Radio / TV</span>
+                </div>
+                <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-slate-400">Frecuencia relativa</span>
+                    <span id="readout-freq" class="mono font-semibold text-blue-300">Media</span>
+                </div>
+                <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-slate-400">Alcance</span>
+                    <span id="readout-range" class="mono font-semibold text-emerald-300">Medio</span>
+                </div>
+                <div class="pt-1 border-t border-slate-800/80">
+                    <div class="flex items-center justify-between text-[10px] mb-1">
+                        <span class="text-slate-400">Densidad de energía (<span class="mono">1/r²</span>)</span>
+                        <span id="readout-density-pct" class="mono font-bold text-orange-300">100%</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                        <div id="energy-bar" class="h-full rounded-full bg-gradient-to-r from-blue-500 via-emerald-400 to-orange-400 transition-all duration-100" style="width: 68%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2B. Polarización de Onda EM 3D -->
+        <div id="section-em" class="hidden flex-col gap-2.5">
+            <div>
+                <span class="block text-[11px] font-bold uppercase tracking-wider text-orange-300 mb-1.5">2. Polarización</span>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button data-pol="linear" class="pol-btn active py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 transition active:scale-95">
+                        Lineal (90°)
+                    </button>
+                    <button data-pol="circular" class="pol-btn py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 transition active:scale-95">
+                        Circular (Hélice)
+                    </button>
+                </div>
+            </div>
+            <div class="rounded-2xl bg-slate-950/65 border border-slate-700/60 p-3 text-[11px] leading-relaxed text-slate-300">
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+                    <span><strong class="text-emerald-300">Campo Eléctrico (E):</strong> eje vertical Y.</span>
+                </div>
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="w-2.5 h-2.5 rounded-full bg-orange-400 shrink-0"></span>
+                    <span><strong class="text-orange-300">Campo Magnético (B):</strong> eje horizontal Z (90°).</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
+                    <span><strong class="text-blue-300">Propagación:</strong> avanza por el eje X.</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Deslizadores globales -->
+        <div class="flex flex-col gap-3 pt-1">
+            <div>
+                <div class="flex items-center justify-between text-[11px] mb-1.5">
+                    <span class="font-bold uppercase tracking-wider text-slate-300">Velocidad</span>
+                    <span id="val-speed" class="mono text-blue-300 font-semibold">1,0×</span>
+                </div>
+                <input id="slider-speed" type="range" min="0.2" max="2.5" step="0.1" value="1.0" class="w-full">
+            </div>
+            <div>
+                <div class="flex items-center justify-between text-[11px] mb-1.5">
+                    <span class="font-bold uppercase tracking-wider text-slate-300">Densidad / Fragmentación</span>
+                    <span id="val-frag" class="mono text-emerald-300 font-semibold">1,0×</span>
+                </div>
+                <input id="slider-frag" type="range" min="0.4" max="2.0" step="0.1" value="1.0" class="w-full">
+            </div>
+        </div>
+
+        <!-- 4. Acciones -->
+        <div class="pt-2 border-t border-slate-700/50 grid grid-cols-2 gap-2">
+            <button id="btn-drawer-play" class="py-2.5 px-3 rounded-xl bg-slate-800/85 border border-blue-400/40 text-blue-200 text-xs font-bold hover:bg-slate-700/80 active:scale-95 transition flex items-center justify-center gap-1.5">
+                <span id="drawer-play-icon">⏸️</span>
+                <span id="drawer-play-label">Pausar</span>
+            </button>
+            <button id="btn-reset-cam" class="py-2.5 px-3 rounded-xl bg-slate-800/85 border border-slate-600/50 text-slate-200 text-xs font-bold hover:bg-slate-700/80 active:scale-95 transition flex items-center justify-center gap-1.5">
+                <span>🎯</span>
+                <span>Centrar vista</span>
+            </button>
+        </div>
+    </aside>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. CONFIGURACIÓN Y ESTADO GLOBAL
+         * ============================================================================
+         */
+        const SPHERE_PRESETS = {
+            bluetooth: {
+                name: 'Bluetooth',
+                freqLabel: 'Alta (2,4 GHz)',
+                rangeLabel: 'Corto alcance',
+                maxRadius: 6.2,
+                spawnInterval: 0.55,
+                expandSpeed: 2.35,
+                shellCount: 6,
+                scatterBase: 1.45,
+                pointsPerShell: 420
+            },
+            radio: {
+                name: 'Radio / TV',
+                freqLabel: 'Media (FM / UHF)',
+                rangeLabel: 'Medio alcance',
+                maxRadius: 10.5,
+                spawnInterval: 1.05,
+                expandSpeed: 1.9,
+                shellCount: 6,
+                scatterBase: 0.85,
+                pointsPerShell: 460
+            },
+            cosmic: {
+                name: 'Espacio / Cósmica',
+                freqLabel: 'Baja / Alta Energía',
+                rangeLabel: 'Largo alcance',
+                maxRadius: 15.5,
+                spawnInterval: 1.75,
+                expandSpeed: 1.45,
+                shellCount: 5,
+                scatterBase: 0.42,
+                pointsPerShell: 500
+            }
+        };
+
+        let currentMode = 'sphere';       // 'sphere' | 'em'
+        let currentPreset = 'radio';      // 'bluetooth' | 'radio' | 'cosmic'
+        let currentPol = 'linear';        // 'linear' | 'circular'
+        let isPlaying = true;
+        let speedMult = 1.0;
+        let fragMult = 1.0;
+        let panelOpen = false;
+
+        // Three.js
+        let scene, camera, renderer, rootGroup, ambientStars;
+        let sphereGroup = null;
+        let emGroup = null;
+        let waveShells = [];
+        let coreMesh = null;
+        let coreHalo = null;
+        let emObjects = null;
+
+        let simTime = 0;
+        let lastFrameTs = 0;
+
+        // Cámara orbital manual (sin OrbitControls externo)
+        let targetRotX = 0.28, targetRotY = -0.45;
+        let curRotX = 0.28, curRotY = -0.45;
+        let camDist = 14.5, targetCamDist = 14.5;
+        let isDragging = false, lastX = 0, lastY = 0, lastPinchDist = null;
+
+        /**
+         * ============================================================================
+         * 2. UTILIDADES DE LIMPIEZA DE MEMORIA WEBGL
+         * ============================================================================
+         */
+        function disposeGroup(group) {
+            if (!group) return;
+            group.traverse(obj => {
+                if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+                    obj.geometry.dispose();
+                }
+                if (obj.material) {
+                    if (Array.isArray(obj.material)) {
+                        obj.material.forEach(m => m && m.dispose && m.dispose());
+                    } else if (typeof obj.material.dispose === 'function') {
+                        obj.material.dispose();
+                    }
+                }
+            });
+            if (group.parent) group.parent.remove(group);
+        }
+
+        function showFatalError(msg) {
+            const ov = document.getElementById('error-overlay');
+            const p = document.getElementById('error-message');
+            if (p) p.textContent = msg;
+            if (ov) ov.classList.remove('hidden');
+        }
+
+        /**
+         * ============================================================================
+         * 3. MODO 1: ESFERA EXPANSIVA (ATENUACIÓN 1/r² Y FRAGMENTACIÓN)
+         * ============================================================================
+         */
+        function createShellObject(preset) {
+            const g = new THREE.Group();
+
+            // 1) Capa de partículas esféricas (Fibonacci sphere) que se fragmenta con el radio
+            const count = preset.pointsPerShell;
+            const baseDirs = new Float32Array(count * 3);
+            const posArr = new Float32Array(count * 3);
+            const jitterArr = new Float32Array(count * 3);
+            const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+            for (let i = 0; i < count; i++) {
+                const y = 1 - (i / (count - 1)) * 2;
+                const r = Math.sqrt(Math.max(0, 1 - y * y));
+                const theta = goldenAngle * i;
+                const x = Math.cos(theta) * r;
+                const z = Math.sin(theta) * r;
+
+                baseDirs[i * 3] = x;
+                baseDirs[i * 3 + 1] = y;
+                baseDirs[i * 3 + 2] = z;
+
+                posArr[i * 3] = x;
+                posArr[i * 3 + 1] = y;
+                posArr[i * 3 + 2] = z;
+
+                jitterArr[i * 3] = (Math.random() - 0.5) * 2;
+                jitterArr[i * 3 + 1] = (Math.random() - 0.5) * 2;
+                jitterArr[i * 3 + 2] = (Math.random() - 0.5) * 2;
+            }
+
+            const pGeo = new THREE.BufferGeometry();
+            pGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+            const pMat = new THREE.PointsMaterial({
+                color: 0x3b82f6,
+                size: 0.14,
+                transparent: true,
+                opacity: 0.9,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+            const points = new THREE.Points(pGeo, pMat);
+            g.add(points);
+
+            // 2) Anillos geodésicos sutiles (Azul / Verde / Naranja NILDA)
+            const wireGeo = new THREE.SphereGeometry(1, 20, 14);
+            const wireMat = new THREE.MeshBasicMaterial({
+                color: 0x60a5fa,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.25,
+                depthWrite: false
+            });
+            const wire = new THREE.Mesh(wireGeo, wireMat);
+            g.add(wire);
+
+            const ringGeo = new THREE.TorusGeometry(1, 0.014, 8, 64);
+            const ringMat = new THREE.MeshBasicMaterial({
+                color: 0x10b981,
+                transparent: true,
+                opacity: 0.45,
+                depthWrite: false
+            });
+            const ringEq = new THREE.Mesh(ringGeo, ringMat);
+            ringEq.rotation.x = Math.PI / 2;
+            g.add(ringEq);
+
+            const ringMerGeo = new THREE.TorusGeometry(1, 0.012, 8, 64);
+            const ringMerMat = new THREE.MeshBasicMaterial({
+                color: 0xf97316,
+                transparent: true,
+                opacity: 0.35,
+                depthWrite: false
+            });
+            const ringMer = new THREE.Mesh(ringMerGeo, ringMerMat);
+            g.add(ringMer);
+
+            return {
+                group: g,
+                points,
+                pGeo,
+                pMat,
+                baseDirs,
+                jitterArr,
+                wire,
+                wireMat,
+                ringEq,
+                ringMat,
+                ringMer,
+                ringMerMat,
+                age: 0
+            };
+        }
+
+        function buildSphereMode() {
+            disposeGroup(sphereGroup);
+            disposeGroup(emGroup);
+            emGroup = null;
+            emObjects = null;
+            waveShells = [];
+
+            const preset = SPHERE_PRESETS[currentPreset];
+            sphereGroup = new THREE.Group();
+
+            // Núcleo emisor central azul (#3b82f6)
+            const coreGeo = new THREE.SphereGeometry(0.46, 28, 28);
+            const coreMat = new THREE.MeshStandardMaterial({
+                color: 0x60a5fa,
+                emissive: 0x2563eb,
+                emissiveIntensity: 1.4,
+                roughness: 0.18,
+                metalness: 0.25
+            });
+            coreMesh = new THREE.Mesh(coreGeo, coreMat);
+            sphereGroup.add(coreMesh);
+
+            // Halo exterior pulsante
+            const haloGeo = new THREE.SphereGeometry(0.76, 24, 24);
+            const haloMat = new THREE.MeshBasicMaterial({
+                color: 0x3b82f6,
+                transparent: true,
+                opacity: 0.22,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+            coreHalo = new THREE.Mesh(haloGeo, haloMat);
+            sphereGroup.add(coreHalo);
+
+            // Pequeña guía vertical tipo antena
+            const mastGeo = new THREE.CylinderGeometry(0.03, 0.05, 1.9, 10);
+            const mastMat = new THREE.MeshStandardMaterial({
+                color: 0x94a3b8,
+                emissive: 0x1e293b,
+                metalness: 0.65,
+                roughness: 0.35
+            });
+            const mast = new THREE.Mesh(mastGeo, mastMat);
+            mast.position.y = -0.95;
+            sphereGroup.add(mast);
+
+            // Crear capas concéntricas escalonadas desde el inicio
+            const lifeSpan = preset.maxRadius / preset.expandSpeed;
+            for (let i = 0; i < preset.shellCount; i++) {
+                const shell = createShellObject(preset);
+                shell.age = (i / preset.shellCount) * lifeSpan;
+                sphereGroup.add(shell.group);
+                waveShells.push(shell);
+            }
+
+            rootGroup.add(sphereGroup);
+            updateSphereReadout(preset, 0.68);
+        }
+
+        function updateSphereMode(dt) {
+            if (!sphereGroup) return;
+            const preset = SPHERE_PRESETS[currentPreset];
+            const lifeSpan = preset.maxRadius / preset.expandSpeed;
+
+            // Pulso del núcleo emisor
+            const pulse = 1 + Math.sin(simTime * (currentPreset === 'bluetooth' ? 6.5 : 3.6)) * 0.12;
+            coreMesh.scale.setScalar(pulse);
+            coreHalo.scale.setScalar(pulse * 1.18);
+            coreHalo.material.opacity = 0.18 + Math.sin(simTime * 3.6) * 0.07;
+
+            let closestProgress = 1.0;
+
+            for (let s = 0; s < waveShells.length; s++) {
+                const sh = waveShells[s];
+                sh.age = (sh.age + dt * speedMult) % lifeSpan;
+                const t = sh.age / lifeSpan; // 0 -> 1
+                const radius = 0.55 + t * preset.maxRadius;
+
+                if (t < closestProgress) closestProgress = t;
+
+                // Ley del inverso del cuadrado aproximada para la densidad visual (1/r²)
+                const fade = Math.pow(Math.max(0, 1 - t), 1.45);
+                const energyDensity = 1 / (1 + 4.8 * t * t);
+
+                // Fragmentación progresiva de los puntos de la esfera
+                const posAttr = sh.pGeo.attributes.position;
+                const pos = posAttr.array;
+                const base = sh.baseDirs;
+                const jit = sh.jitterArr;
+                const scatter = Math.pow(t, 1.9) * preset.scatterBase * fragMult * 1.4;
+
+                for (let i = 0; i < pos.length; i += 3) {
+                    const spread = radius + scatter * jit[i + 1];
+                    pos[i]     = base[i] * spread + scatter * 0.45 * jit[i];
+                    pos[i + 1] = base[i + 1] * spread + scatter * 0.45 * jit[i + 1];
+                    pos[i + 2] = base[i + 2] * spread + scatter * 0.45 * jit[i + 2];
+                }
+                posAttr.needsUpdate = true;
+
+                // Opacidad y tamaño
+                sh.pMat.opacity = Math.max(0, energyDensity * fade * 1.15);
+                sh.pMat.size = (0.11 + 0.07 * (1 - t)) * (currentPreset === 'cosmic' ? 1.2 : 1.0);
+
+                // Color sutil que evoluciona con la expansión
+                sh.pMat.color.setHex(t < 0.35 ? 0x60a5fa : (t < 0.7 ? 0x3b82f6 : 0x93c5fd));
+
+                // Wireframe y anillos se estiran y se disuelven más rápido que las partículas
+                sh.wire.scale.setScalar(radius);
+                sh.wireMat.opacity = Math.max(0, (1 - t * 1.22) * 0.28);
+
+                sh.ringEq.scale.setScalar(radius);
+                sh.ringMat.opacity = Math.max(0, (1 - t * 1.15) * 0.48);
+
+                sh.ringMer.scale.setScalar(radius);
+                sh.ringMerMat.opacity = Math.max(0, (1 - t * 1.18) * 0.36);
+            }
+
+            // Actualizar barra de densidad de energía 1/r²
+            const displayPct = Math.round(100 / (1 + 5.2 * closestProgress * closestProgress));
+            const bar = document.getElementById('energy-bar');
+            const pct = document.getElementById('readout-density-pct');
+            if (bar) bar.style.width = `${Math.max(6, Math.min(100, displayPct))}%`;
+            if (pct) pct.textContent = `${Math.max(6, Math.min(100, displayPct))}%`;
+        }
+
+        function updateSphereReadout(preset, pct) {
+            const typeEl = document.getElementById('readout-type');
+            const freqEl = document.getElementById('readout-freq');
+            const rangeEl = document.getElementById('readout-range');
+            if (typeEl) typeEl.textContent = preset.name;
+            if (freqEl) freqEl.textContent = preset.freqLabel;
+            if (rangeEl) rangeEl.textContent = preset.rangeLabel;
+            const bar = document.getElementById('energy-bar');
+            if (bar && typeof pct === 'number') bar.style.width = `${Math.round(pct * 100)}%`;
+        }
+
+        /**
+         * ============================================================================
+         * 4. MODO 2: ONDA ELECTROMAGNÉTICA 3D (E VERDE ⊥ B NARANJA)
+         * ============================================================================
+         */
+        function buildEMMode() {
+            disposeGroup(sphereGroup);
+            disposeGroup(emGroup);
+            sphereGroup = null;
+            waveShells = [];
+
+            emGroup = new THREE.Group();
+
+            const length = 15.0;
+            const samples = 46;
+            const halfL = length / 2;
+
+            // Eje de propagación central (X) en azul (#3b82f6)
+            const axisGeo = new THREE.CylinderGeometry(0.038, 0.038, length + 1.2, 10);
+            axisGeo.rotateZ(Math.PI / 2);
+            const axisMat = new THREE.MeshStandardMaterial({
+                color: 0x3b82f6,
+                emissive: 0x1d4ed8,
+                emissiveIntensity: 0.7,
+                roughness: 0.3
+            });
+            const axisMesh = new THREE.Mesh(axisGeo, axisMat);
+            emGroup.add(axisMesh);
+
+            // Punta de flecha indicando dirección de propagación (+X)
+            const arrowGeo = new THREE.ConeGeometry(0.18, 0.55, 16);
+            arrowGeo.rotateZ(-Math.PI / 2);
+            const arrow = new THREE.Mesh(arrowGeo, axisMat);
+            arrow.position.set(halfL + 0.78, 0, 0);
+            emGroup.add(arrow);
+
+            // Anillo azul pequeño en el origen como referencia visual NILDA
+            const refRing = new THREE.Mesh(
+                new THREE.TorusGeometry(0.32, 0.055, 12, 28),
+                new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x2563eb, emissiveIntensity: 0.55 })
+            );
+            refRing.rotation.y = Math.PI / 2;
+            refRing.position.set(-halfL - 0.15, 0, 0);
+            emGroup.add(refRing);
+
+            // Materiales para E (Verde) y B (Naranja)
+            const eMat = new THREE.MeshStandardMaterial({
+                color: 0x10b981,
+                emissive: 0x059669,
+                emissiveIntensity: 0.6,
+                roughness: 0.25
+            });
+            const bMat = new THREE.MeshStandardMaterial({
+                color: 0xf97316,
+                emissive: 0xc2410c,
+                emissiveIntensity: 0.6,
+                roughness: 0.25
+            });
+
+            // Barras/vectores 3D a lo largo del eje X
+            const barGeo = new THREE.CylinderGeometry(0.036, 0.036, 1, 8);
+            const tipGeo = new THREE.SphereGeometry(0.075, 10, 10);
+
+            const eBars = [];
+            const bBars = [];
+            const eTips = [];
+            const bTips = [];
+
+            for (let i = 0; i < samples; i++) {
+                const x = -halfL + (i / (samples - 1)) * length;
+
+                const eb = new THREE.Mesh(barGeo, eMat);
+                eb.position.x = x;
+                emGroup.add(eb);
+                eBars.push(eb);
+
+                const et = new THREE.Mesh(tipGeo, eMat);
+                et.position.x = x;
+                emGroup.add(et);
+                eTips.push(et);
+
+                const bb = new THREE.Mesh(barGeo, bMat);
+                bb.position.x = x;
+                emGroup.add(bb);
+                bBars.push(bb);
+
+                const bt = new THREE.Mesh(tipGeo, bMat);
+                bt.position.x = x;
+                emGroup.add(bt);
+                bTips.push(bt);
+            }
+
+            // Cintas/líneas luminosas continuas para E y B
+            const eLinePos = new Float32Array(samples * 3);
+            const bLinePos = new Float32Array(samples * 3);
+            const eLineGeo = new THREE.BufferGeometry();
+            eLineGeo.setAttribute('position', new THREE.BufferAttribute(eLinePos, 3));
+            const eLine = new THREE.Line(eLineGeo, new THREE.LineBasicMaterial({ color: 0x34d399, linewidth: 2 }));
+            emGroup.add(eLine);
+
+            const bLineGeo = new THREE.BufferGeometry();
+            bLineGeo.setAttribute('position', new THREE.BufferAttribute(bLinePos, 3));
+            const bLine = new THREE.Line(bLineGeo, new THREE.LineBasicMaterial({ color: 0xfb923c, linewidth: 2 }));
+            emGroup.add(bLine);
+
+            emObjects = { length, halfL, samples, eBars, bBars, eTips, bTips, eLineGeo, bLineGeo };
+            rootGroup.add(emGroup);
+            updateEMMode();
+        }
+
+        function updateEMMode() {
+            if (!emGroup || !emObjects) return;
+            const { length, halfL, samples, eBars, bBars, eTips, bTips, eLineGeo, bLineGeo } = emObjects;
+            const eArr = eLineGeo.attributes.position.array;
+            const bArr = bLineGeo.attributes.position.array;
+
+            const amp = 2.35;
+            const k = (Math.PI * 2 * (1.2 + 0.7 * fragMult)) / length;
+            const omega = simTime * 3.1 * speedMult;
+
+            for (let i = 0; i < samples; i++) {
+                const x = -halfL + (i / (samples - 1)) * length;
+                const phase = k * x - omega;
+
+                let ey, ez, by, bz;
+                if (currentPol === 'linear') {
+                    // Polarización lineal: E oscila en Y, B oscila en Z (90°)
+                    const s = Math.sin(phase);
+                    ey = s * amp;
+                    ez = 0;
+                    by = 0;
+                    bz = s * amp;
+                } else {
+                    // Polarización circular: hélice 3D (sacacorchos), B siempre a 90° de E
+                    ey = Math.sin(phase) * amp * 0.92;
+                    ez = Math.cos(phase) * amp * 0.92;
+                    by = -ez;
+                    bz = ey;
+                }
+
+                // Vector E (Verde)
+                const eLen = Math.hypot(ey, ez);
+                eBars[i].scale.set(1, Math.max(0.01, eLen), 1);
+                eBars[i].position.set(x, ey * 0.5, ez * 0.5);
+                eBars[i].rotation.set(Math.atan2(ez, ey), 0, 0);
+                eTips[i].position.set(x, ey, ez);
+
+                // Vector B (Naranja)
+                const bLen = Math.hypot(by, bz);
+                bBars[i].scale.set(1, Math.max(0.01, bLen), 1);
+                bBars[i].position.set(x, by * 0.5, bz * 0.5);
+                bBars[i].rotation.set(Math.atan2(bz, by), 0, 0);
+                bTips[i].position.set(x, by, bz);
+
+                eArr[i * 3] = x;
+                eArr[i * 3 + 1] = ey;
+                eArr[i * 3 + 2] = ez;
+
+                bArr[i * 3] = x;
+                bArr[i * 3 + 1] = by;
+                bArr[i * 3 + 2] = bz;
+            }
+
+            eLineGeo.attributes.position.needsUpdate = true;
+            bLineGeo.attributes.position.needsUpdate = true;
+        }
+
+        /**
+         * ============================================================================
+         * 5. CAMBIO DE MODO, INTERFAZ Y CÁMARA
+         * ============================================================================
+         */
+        function resetCameraForMode() {
+            if (currentMode === 'sphere') {
+                targetRotX = 0.28;
+                targetRotY = -0.45;
+                targetCamDist = window.innerWidth < 640 ? 18.5 : 14.2;
+            } else {
+                targetRotX = 0.26;
+                targetRotY = -0.42;
+                targetCamDist = window.innerWidth < 640 ? 20.5 : 14.5;
+            }
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+            if (mode === 'sphere') {
+                buildSphereMode();
+            } else {
+                buildEMMode();
+            }
+            resetCameraForMode();
+            updateUI();
+        }
+
+        function applyPanelState() {
+            const panel = document.getElementById('control-panel');
+            if (!panel) return;
+            panel.style.opacity = panelOpen ? '1' : '0';
+            panel.style.transform = panelOpen ? 'translateY(0)' : 'translateY(28px)';
+            panel.style.pointerEvents = panelOpen ? 'auto' : 'none';
+        }
+
+        function updateUI() {
+            document.getElementById('btn-quick-sphere').classList.toggle('active', currentMode === 'sphere');
+            document.getElementById('btn-quick-em').classList.toggle('active', currentMode === 'em');
+
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.mode === currentMode);
+            });
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.preset === currentPreset);
+            });
+            document.querySelectorAll('.pol-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.pol === currentPol);
+            });
+
+            document.getElementById('section-sphere').classList.toggle('hidden', currentMode !== 'sphere');
+            document.getElementById('section-em').classList.toggle('hidden', currentMode !== 'em');
+
+            const badge = document.getElementById('mode-badge');
+            const sub = document.getElementById('panel-subtitle');
+            if (currentMode === 'sphere') {
+                badge.textContent = `Esfera · ${SPHERE_PRESETS[currentPreset].name}`;
+                sub.textContent = 'Expansión esférica y atenuación 1/r² en el espacio.';
+            } else {
+                badge.textContent = currentPol === 'linear' ? 'EM 3D · Lineal' : 'EM 3D · Hélice';
+                sub.textContent = 'Campo eléctrico (E) y magnético (B) bailando a 90°.';
+            }
+
+            document.getElementById('quick-play-icon').textContent = isPlaying ? '⏸️' : '▶️';
+            document.getElementById('quick-play-label').textContent = isPlaying ? 'Pausa' : 'Play';
+            document.getElementById('drawer-play-icon').textContent = isPlaying ? '⏸️' : '▶️';
+            document.getElementById('drawer-play-label').textContent = isPlaying ? 'Pausar' : 'Reanudar';
+        }
+
+        function bindCameraControls(domEl) {
+            domEl.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                lastX = e.clientX;
+                lastY = e.clientY;
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                targetRotY += (e.clientX - lastX) * 0.008;
+                targetRotX = Math.max(-1.45, Math.min(1.45, targetRotX + (e.clientY - lastY) * 0.008));
+                lastX = e.clientX;
+                lastY = e.clientY;
+            });
+            window.addEventListener('mouseup', () => { isDragging = false; });
+
+            domEl.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                targetCamDist = Math.max(5.5, Math.min(36, targetCamDist + e.deltaY * 0.01));
+            }, { passive: false });
+
+            domEl.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    isDragging = true;
+                    lastX = e.touches[0].clientX;
+                    lastY = e.touches[0].clientY;
+                    lastPinchDist = null;
+                } else if (e.touches.length === 2) {
+                    isDragging = false;
+                    lastPinchDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                }
+            }, { passive: true });
+
+            domEl.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && isDragging) {
+                    targetRotY += (e.touches[0].clientX - lastX) * 0.009;
+                    targetRotX = Math.max(-1.45, Math.min(1.45, targetRotX + (e.touches[0].clientY - lastY) * 0.009));
+                    lastX = e.touches[0].clientX;
+                    lastY = e.touches[0].clientY;
+                } else if (e.touches.length === 2 && lastPinchDist !== null) {
+                    const d = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    targetCamDist = Math.max(5.5, Math.min(36, targetCamDist - (d - lastPinchDist) * 0.036));
+                    lastPinchDist = d;
+                }
+            }, { passive: true });
+
+            domEl.addEventListener('touchend', () => {
+                isDragging = false;
+                lastPinchDist = null;
+            }, { passive: true });
+        }
+
+        function initUI() {
+            document.getElementById('btn-quick-sphere').addEventListener('click', () => switchMode('sphere'));
+            document.getElementById('btn-quick-em').addEventListener('click', () => switchMode('em'));
+
+            const togglePlay = () => { isPlaying = !isPlaying; updateUI(); };
+            document.getElementById('btn-quick-play').addEventListener('click', togglePlay);
+            document.getElementById('btn-drawer-play').addEventListener('click', togglePlay);
+
+            document.getElementById('btn-quick-controls').addEventListener('click', () => {
+                panelOpen = !panelOpen;
+                applyPanelState();
+            });
+            document.getElementById('btn-close-panel').addEventListener('click', () => {
+                panelOpen = false;
+                applyPanelState();
+            });
+
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+            });
+
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentPreset = btn.dataset.preset;
+                    if (currentMode === 'sphere') buildSphereMode();
+                    updateUI();
+                });
+            });
+
+            document.querySelectorAll('.pol-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentPol = btn.dataset.pol;
+                    updateUI();
+                });
+            });
+
+            document.getElementById('slider-speed').addEventListener('input', (e) => {
+                speedMult = parseFloat(e.target.value);
+                document.getElementById('val-speed').textContent = speedMult.toFixed(1).replace('.', ',') + '×';
+            });
+
+            document.getElementById('slider-frag').addEventListener('input', (e) => {
+                fragMult = parseFloat(e.target.value);
+                document.getElementById('val-frag').textContent = fragMult.toFixed(1).replace('.', ',') + '×';
+            });
+
+            document.getElementById('btn-reset-cam').addEventListener('click', resetCameraForMode);
+
+            applyPanelState();
+        }
+
+        function resizeRenderer() {
+            if (!renderer || !camera) return;
+            const w = window.innerWidth || document.documentElement.clientWidth || 360;
+            const h = window.innerHeight || document.documentElement.clientHeight || 640;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(w, h, false);
+        }
+
+        function initThree() {
+            if (typeof THREE === 'undefined') {
+                throw new Error('Three.js no se ha cargado correctamente.');
+            }
+            const container = document.getElementById('canvas-container');
+            const w = window.innerWidth || document.documentElement.clientWidth || 360;
+            const h = window.innerHeight || document.documentElement.clientHeight || 640;
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(46, w / h, 0.1, 140);
+            camera.position.set(0, 0, camDist);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(w, h, false);
+            renderer.setClearColor(0x000000, 0);
+            container.innerHTML = '';
+            container.appendChild(renderer.domElement);
+
+            // Iluminación de estudio
+            scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+            scene.add(new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.95));
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.3);
+            keyLight.position.set(8, 12, 10);
+            scene.add(keyLight);
+
+            const rimBlue = new THREE.PointLight(0x3b82f6, 1.2, 45);
+            rimBlue.position.set(-10, 6, -8);
+            scene.add(rimBlue);
+
+            rootGroup = new THREE.Group();
+            scene.add(rootGroup);
+
+            // Campo de partículas ambientales sutil
+            const sGeo = new THREE.BufferGeometry();
+            const sPos = new Float32Array(130 * 3);
+            for (let i = 0; i < sPos.length; i++) sPos[i] = (Math.random() - 0.5) * 42;
+            sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+            ambientStars = new THREE.Points(sGeo, new THREE.PointsMaterial({
+                color: 0x94a3b8,
+                size: 0.06,
+                transparent: true,
+                opacity: 0.35
+            }));
+            scene.add(ambientStars);
+
+            bindCameraControls(renderer.domElement);
+            window.addEventListener('resize', resizeRenderer);
+            if (typeof ResizeObserver !== 'undefined') {
+                new ResizeObserver(resizeRenderer).observe(container);
+            }
+            setTimeout(resizeRenderer, 120);
+            setTimeout(resizeRenderer, 400);
+        }
+
+        function animate(ts) {
+            requestAnimationFrame(animate);
+            if (!renderer || !scene || !camera) return;
+
+            const dt = lastFrameTs ? Math.min(0.05, (ts - lastFrameTs) / 1000) : 0.016;
+            lastFrameTs = ts;
+
+            if (isPlaying) {
+                simTime += dt;
+            }
+
+            curRotX += (targetRotX - curRotX) * 0.08;
+            curRotY += (targetRotY - curRotY) * 0.08;
+            camDist += (targetCamDist - camDist) * 0.08;
+
+            camera.position.z = camDist;
+            rootGroup.rotation.x = curRotX;
+            rootGroup.rotation.y = curRotY;
+
+            if (currentMode === 'sphere') {
+                updateSphereMode(isPlaying ? dt : 0);
+            } else {
+                updateEMMode();
+            }
+
+            if (ambientStars) ambientStars.rotation.y = simTime * 0.012;
+            renderer.render(scene, camera);
+        }
+
+        function boot() {
+            try {
+                initThree();
+                initUI();
+                switchMode('sphere');
+                requestAnimationFrame(animate);
+            } catch (err) {
+                console.error(err);
+                showFatalError(err && err.message ? err.message : 'Error inicializando WebGL.');
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', boot);
+        } else {
+            boot();
+        }
+    </script>
+</body>
+</html>
+```
