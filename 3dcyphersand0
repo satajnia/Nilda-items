@@ -1,0 +1,1128 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NILDA — 10 Cifras Reales (1–10) & Operador Anillo Azul (0)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js r128 clásico global (sin módulos ni OrbitControls externo) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 42%, #0b1220 0%, #070c16 58%, #05080f 100%);
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            touch-action: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Glassmorphism HUD */
+        .hud-glass {
+            background: rgba(11, 18, 32, 0.78);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+        }
+        /* Transición del cajón de controles */
+        .drawer-transition {
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+        }
+        /* Estados activos de botones */
+        .cipher-btn.active {
+            background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 100%);
+            color: #05080f;
+            font-weight: 800;
+            border-color: #ffffff;
+            box-shadow: 0 0 16px rgba(248, 250, 252, 0.45);
+        }
+        .state-btn.active-green {
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            color: #052e16;
+            font-weight: 700;
+            border-color: #86efac;
+            box-shadow: 0 0 18px rgba(34, 197, 94, 0.45);
+        }
+        .state-btn.active-orange {
+            background: linear-gradient(135deg, #f97316, #ea580c);
+            color: #431407;
+            font-weight: 700;
+            border-color: #fdba74;
+            box-shadow: 0 0 18px rgba(249, 115, 22, 0.45);
+        }
+        .state-btn.active-both {
+            background: linear-gradient(135deg, #22c55e 0%, #3b82f6 50%, #f97316 100%);
+            color: #05080f;
+            font-weight: 800;
+            border-color: #e2e8f0;
+            box-shadow: 0 0 18px rgba(59, 130, 246, 0.45);
+        }
+        .scale-btn.active {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: #eff6ff;
+            font-weight: 700;
+            border-color: #93c5fd;
+            box-shadow: 0 0 14px rgba(59, 130, 246, 0.55);
+        }
+        canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            touch-action: none;
+        }
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 99px; }
+    </style>
+</head>
+<body>
+
+    <!-- LIENZO 3D AL 100% -->
+    <div id="canvas-container" class="fixed inset-0 w-screen h-screen z-0"></div>
+
+    <!-- MENSAJE DE ERROR VISIBLE SI FALLA WEBGL O THREE.JS -->
+    <div id="error-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-[#05080f]/95">
+        <div class="hud-glass rounded-3xl p-6 max-w-sm text-center border-red-500/40">
+            <div class="text-3xl mb-2">⚠️</div>
+            <h2 class="text-base font-bold text-red-300 mb-2">No se pudo iniciar la escena 3D</h2>
+            <p id="error-message" class="text-xs text-slate-300 leading-relaxed mb-4">
+                Comprueba que tu navegador tiene WebGL activado y conexión para cargar Three.js.
+            </p>
+            <button onclick="location.reload()" class="px-4 py-2 rounded-full bg-blue-500 text-white text-xs font-bold">
+                Reintentar
+            </button>
+        </div>
+    </div>
+
+    <!-- CABECERA COMPACTA SUPERIOR -->
+    <header class="fixed top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <div class="hud-glass rounded-full px-3.5 py-2 pointer-events-auto flex items-center gap-2 max-w-[68vw] sm:max-w-md overflow-hidden">
+            <div class="flex items-center gap-1 shrink-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-green-400 shadow-[0_0_8px_#22c55e]"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_#f97316]"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-blue-500 shadow-[0_0_8px_#3b82f6]"></span>
+            </div>
+            <span class="text-xs font-extrabold tracking-wide text-slate-100 shrink-0">NILDA · 10</span>
+            <span class="text-slate-600 text-xs shrink-0">·</span>
+            <span id="expression-readout" class="mono text-[11px] font-semibold text-emerald-200 truncate">
+                10 (Trinidad) · Verde
+            </span>
+        </div>
+
+        <button id="btn-toggle-panel" class="hud-glass pointer-events-auto rounded-full px-3.5 py-2 text-xs font-bold text-slate-100 hover:bg-slate-800/80 active:scale-95 transition flex items-center gap-1.5 shrink-0">
+            <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+            </svg>
+            <span>Controles</span>
+        </button>
+    </header>
+
+    <!-- BARRA INFERIOR COMPACTA -->
+    <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 hud-glass rounded-full p-1.5 shadow-2xl max-w-[96vw] overflow-x-auto">
+        <button id="btn-quick-axis" class="px-3 py-2 rounded-full bg-blue-500/25 hover:bg-blue-500/35 border border-blue-400/45 text-blue-100 text-xs font-bold transition flex items-center gap-1 active:scale-95 whitespace-nowrap">
+            <span>⚖️</span>
+            <span>Eje Simétrico</span>
+        </button>
+        <button id="btn-quick-matrix" class="px-3 py-2 rounded-full bg-slate-800/85 hover:bg-slate-700/85 border border-emerald-400/30 text-emerald-200 text-xs font-bold transition flex items-center gap-1 active:scale-95 whitespace-nowrap">
+            <span>🔲</span>
+            <span>Matriz 1–10</span>
+        </button>
+        <button id="btn-quick-controls" class="px-3 py-2 rounded-full bg-slate-800/85 hover:bg-slate-700/85 border border-slate-600/50 text-slate-200 text-xs font-bold transition flex items-center gap-1 active:scale-95 whitespace-nowrap">
+            <span>⚙️</span>
+            <span>Controles</span>
+        </button>
+        <button id="btn-quick-stl" class="px-3 py-2 rounded-full bg-gradient-to-r from-blue-500 to-emerald-500 text-slate-950 text-xs font-extrabold transition flex items-center gap-1 active:scale-95 whitespace-nowrap" title="Descargar .STL">
+            <span>↓</span>
+            <span>.STL</span>
+        </button>
+    </nav>
+
+    <!-- PANEL DE CONTROLES (CAJÓN OCULTO POR DEFECTO) -->
+    <aside id="control-panel" class="drawer-transition fixed bottom-0 left-0 right-0 sm:bottom-4 sm:left-auto sm:right-4 sm:top-16 sm:w-80 max-h-[78vh] sm:max-h-[calc(100vh-5rem)] hud-glass rounded-t-3xl sm:rounded-3xl p-4 z-30 flex flex-col gap-3.5 overflow-y-auto shadow-2xl" style="opacity: 0; transform: translateY(28px); pointer-events: none;">
+        <!-- Cabecera del panel -->
+        <div class="flex items-center justify-between pb-2 border-b border-slate-700/50">
+            <div class="min-w-0">
+                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-100">Controles · NILDA</h2>
+                <p id="cipher-description" class="text-[10px] text-slate-400 truncate mt-0.5">
+                    10 · La Trinidad Completa (sin anillo)
+                </p>
+            </div>
+            <button id="btn-close-panel" class="w-8 h-8 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-base font-bold shrink-0 ml-2 active:scale-95 transition" aria-label="Cerrar controles">
+                ×
+            </button>
+        </div>
+
+        <!-- 1. 10 Cifras Reales (1–10) -->
+        <div>
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">10 Cifras Reales (1–10)</span>
+                <span id="badge-structure" class="text-[10px] mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">Trinidad</span>
+            </div>
+            <div id="cipher-grid" class="grid grid-cols-5 gap-1.5"></div>
+            <button id="btn-axis" class="mt-2 w-full py-2 px-3 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/45 text-blue-100 text-xs font-bold transition flex items-center justify-center gap-1.5 active:scale-95">
+                <span>⚖️</span>
+                <span>Eje Simétrico (−10 · 0 · +10)</span>
+            </button>
+            <button id="btn-matrix" class="mt-1.5 w-full py-2 px-3 rounded-xl bg-slate-800/85 hover:bg-slate-700/85 border border-emerald-400/35 text-emerald-200 text-xs font-bold transition flex items-center justify-center gap-1.5 active:scale-95">
+                <span>🔲</span>
+                <span>Matriz 1–10 (5×2) + Operador 0</span>
+            </button>
+        </div>
+
+        <!-- 2. Estado del Universo (Verde / Naranja / Ambos) -->
+        <div>
+            <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">Estado del Universo</span>
+            <div class="grid grid-cols-1 gap-1.5">
+                <button data-state="green" class="state-btn py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 hover:border-green-400/60 transition flex items-center justify-between">
+                    <span>Verde (Weaire-Phelan)</span>
+                    <span class="text-[10px] opacity-80">Orgánico (+)</span>
+                </button>
+                <button data-state="orange" class="state-btn py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 hover:border-orange-400/60 transition flex items-center justify-between">
+                    <span>Naranja (Octet-Truss)</span>
+                    <span class="text-[10px] opacity-80">Celosía (−)</span>
+                </button>
+                <button data-state="both" class="state-btn py-2 px-3 rounded-xl bg-slate-900/75 border border-slate-700/70 text-xs text-slate-200 hover:border-blue-400/60 transition flex items-center justify-between">
+                    <span>Ambos (Coexistencia)</span>
+                    <span class="text-[10px] opacity-80">No se anulan</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 3. Operador Anillo Azul (0) -->
+        <div>
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-300">Operador Anillo Azul (0)</span>
+                <span id="badge-scale-mode" class="text-[10px] mono px-1.5 py-0.5 rounded bg-blue-950/90 text-blue-300 border border-blue-500/30">Ninguno</span>
+            </div>
+            <div id="scale-grid" class="grid grid-cols-4 gap-1"></div>
+            <p class="text-[10px] text-slate-400 mt-1.5 leading-snug">
+                • <strong class="text-blue-300">0 (Puro):</strong> operador aparte, distinto del 10.<br>
+                • <strong class="text-blue-300">Potencias:</strong> anillos azules encadenados.<br>
+                • <strong class="text-blue-300">Decimales:</strong> anillos concéntricos enmarcan la cifra.
+            </p>
+        </div>
+
+        <!-- 4. Acciones -->
+        <div class="pt-2 border-t border-slate-700/50 grid grid-cols-2 gap-2">
+            <button id="btn-autorotate" class="py-2.5 px-3 rounded-xl bg-slate-800/80 border border-blue-400/40 text-blue-200 text-xs font-semibold hover:bg-slate-700/80 active:scale-95 transition flex items-center justify-center gap-1.5">
+                <span>🔄</span>
+                <span id="label-rot">Auto-rotar: Sí</span>
+            </button>
+            <button id="btn-export-stl" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-blue-500 to-emerald-500 text-slate-950 text-xs font-extrabold hover:brightness-110 active:scale-95 transition flex items-center justify-center gap-1.5 shadow-lg">
+                <span>↓</span>
+                <span>Exportar .STL</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- TOAST FLOTANTE -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-40 hud-glass rounded-full px-4 py-2 text-xs font-semibold text-blue-200 border-blue-400/40 pointer-events-none"></div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. DEFINICIÓN DE LAS 10 CIFRAS REALES (1–10) Y OPERADOR ANILLO AZUL (0)
+         * ============================================================================
+         */
+        const CIPHERS = {
+            1:  { name: 'Palo + 1 Tetraedro', skel: 'Palo recto', desc: 'Palo único con 1 tetraedro redondeado (33%).' },
+            2:  { name: 'Palo + 1 Cubo suave', skel: 'Palo recto', desc: 'Palo único con 1 cubo redondeado / squircle (30%).' },
+            3:  { name: 'Palo + 1 Esfera', skel: 'Palo recto', desc: 'Palo único con 1 esfera en un extremo.' },
+            4:  { name: 'L orgánica simple', skel: 'L curva', desc: 'L orgánica curva continua sin cabezales.' },
+            5:  { name: 'L orgánica + 1 Esfera', skel: 'L curva', desc: 'L orgánica con 1 esfera en la unión/codo.' },
+            6:  { name: 'L orgánica + 2 Esferas', skel: 'L curva', desc: 'L orgánica con 2 esferas en los extremos.' },
+            7:  { name: 'L orgánica + 1 Tetraedro', skel: 'L curva', desc: 'L orgánica con 1 tetraedro redondeado en la unión.' },
+            8:  { name: 'Palo + 2 Cubos suaves', skel: 'Palo recto', desc: 'Palo único con 2 cubos redondeados en los extremos.' },
+            9:  { name: 'Palo + 2 Tetraedros', skel: 'Palo recto', desc: 'Palo único con 2 tetraedros (misma dirección).' },
+            10: { name: 'La Trinidad Completa', skel: 'Trinidad', desc: 'Palo único: Cubo suave (abajo) + Esfera (centro) + Tetraedro (arriba).' }
+        };
+
+        const SCALES = [
+            { key: 'none',  label: 'Ninguno', mode: 'unit', rings: 0, mult: 1     },
+            { key: '0',     label: '0',       mode: 'zero', rings: 1, mult: 0     },
+            { key: '10',    label: '×10',     mode: 'pow',  rings: 1, mult: 10    },
+            { key: '100',   label: '×100',    mode: 'pow',  rings: 2, mult: 100   },
+            { key: '1000',  label: '×1.000',  mode: 'pow',  rings: 3, mult: 1000  },
+            { key: '0.1',   label: '0,1',     mode: 'dec',  rings: 1, mult: 0.1   },
+            { key: '0.01',  label: '0,01',    mode: 'dec',  rings: 2, mult: 0.01  },
+            { key: '0.001', label: '0,001',   mode: 'dec',  rings: 3, mult: 0.001 }
+        ];
+
+        // Estado global de la aplicación
+        let currentCipher = 10;     // Arranca con 10: La Trinidad Completa
+        let currentState = 'green'; // 'green' | 'orange' | 'both'
+        let currentScaleKey = 'none';
+        let matrixMode = false;
+        let axisMode = true;        // Arranca en el Eje Simétrico (−10 · 0 · +10)
+        let autoRotate = false;
+        let panelOpen = false;
+
+        // Estado Three.js y cámara manual (sin OrbitControls externo)
+        let scene, camera, renderer, stageGroup, ambientParticles, foamTexture;
+        let floatingItems = [];
+        let clock = null;
+        let targetRotX = 0.12;
+        let targetRotY = -0.35;
+        let curRotX = 0.12;
+        let curRotY = -0.35;
+        let camDist = 6.5;
+        let targetCamDist = 6.5;
+
+        // Variables para arrastre y pellizco táctil
+        let isDragging = false;
+        let lastX = 0, lastY = 0;
+        let lastPinchDist = null;
+
+        /**
+         * ============================================================================
+         * 2. MANEJO DE ERRORES VISIBLE
+         * ============================================================================
+         */
+        function showFatalError(msg) {
+            const ov = document.getElementById('error-overlay');
+            const p = document.getElementById('error-message');
+            if (p) p.textContent = msg;
+            if (ov) ov.classList.remove('hidden');
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            if (!el) return;
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+        }
+
+        /**
+         * ============================================================================
+         * 3. TEXTURA CELULAR ORGÁNICA (WEAIRE-PHELAN) Y MATERIALES
+         * ============================================================================
+         */
+        function createCellularBumpTexture(size = 256, cells = 22) {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const img = ctx.createImageData(size, size);
+            const data = img.data;
+            const pts = [];
+            for (let i = 0; i < cells; i++) {
+                pts.push({ x: Math.random() * size, y: Math.random() * size });
+            }
+            for (let y = 0; y < size; y++) {
+                for (let x = 0; x < size; x++) {
+                    let d1 = Infinity, d2 = Infinity;
+                    for (let i = 0; i < pts.length; i++) {
+                        let dx = Math.abs(x - pts[i].x);
+                        let dy = Math.abs(y - pts[i].y);
+                        if (dx > size / 2) dx = size - dx;
+                        if (dy > size / 2) dy = size - dy;
+                        const d = Math.sqrt(dx * dx + dy * dy);
+                        if (d < d1) { d2 = d1; d1 = d; }
+                        else if (d < d2) { d2 = d; }
+                    }
+                    const edge = d2 - d1;
+                    const v = Math.max(0, Math.min(255, Math.floor(255 * Math.pow(Math.max(0, 1 - edge / 9), 1.35))));
+                    const idx = (y * size + x) * 4;
+                    data[idx] = v;
+                    data[idx + 1] = v;
+                    data[idx + 2] = v;
+                    data[idx + 3] = 255;
+                }
+            }
+            ctx.putImageData(img, 0, 0);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            return tex;
+        }
+
+        function createStateMaterials(stateType) {
+            if (stateType === 'green') {
+                // Estado Verde: Weaire-Phelan orgánico luminoso (sin transmission para máxima visibilidad en WebViews)
+                return {
+                    solid: new THREE.MeshStandardMaterial({
+                        color: 0x22c55e,
+                        emissive: 0x15803d,
+                        emissiveIntensity: 0.35,
+                        roughness: 0.32,
+                        metalness: 0.08,
+                        bumpMap: foamTexture,
+                        bumpScale: 0.05
+                    }),
+                    wire: new THREE.MeshBasicMaterial({
+                        color: 0x86efac,
+                        wireframe: true,
+                        transparent: true,
+                        opacity: 0.28
+                    })
+                };
+            }
+            // Estado Naranja: Octet-Truss celosía cristalina vibrante
+            return {
+                solid: new THREE.MeshStandardMaterial({
+                    color: 0xf97316,
+                    emissive: 0xc2410c,
+                    emissiveIntensity: 0.36,
+                    roughness: 0.26,
+                    metalness: 0.32,
+                    transparent: true,
+                    opacity: 0.88
+                }),
+                wire: new THREE.MeshBasicMaterial({
+                    color: 0xfed7aa,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.68
+                })
+            };
+        }
+
+        function createBlueRingMaterial() {
+            return new THREE.MeshStandardMaterial({
+                color: 0x3b82f6,
+                emissive: 0x1d4ed8,
+                emissiveIntensity: 0.45,
+                roughness: 0.2,
+                metalness: 0.3
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 4. PRIMITIVAS ORGÁNICAS Y CONSTRUCCIÓN DE LAS 10 CIFRAS (1–10)
+         * ============================================================================
+         */
+        function createRoundedCubeGeo(radius, p = 0.52) {
+            const geo = new THREE.SphereGeometry(radius, 18, 14);
+            const pos = geo.attributes.position;
+            const sgn = v => (v < 0 ? -1 : v > 0 ? 1 : 0);
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i) / radius;
+                const y = pos.getY(i) / radius;
+                const z = pos.getZ(i) / radius;
+                pos.setXYZ(
+                    i,
+                    sgn(x) * Math.pow(Math.abs(x), p) * radius * 0.94,
+                    sgn(y) * Math.pow(Math.abs(y), p) * radius * 0.94,
+                    sgn(z) * Math.pow(Math.abs(z), p) * radius * 0.94
+                );
+            }
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        function createSoftTetraGeo(height, radius) {
+            const geo = new THREE.ConeGeometry(radius, height, 12, 5, false);
+            const pos = geo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                let x = pos.getX(i);
+                let y = pos.getY(i);
+                let z = pos.getZ(i);
+                const angle = Math.atan2(z, x);
+                const lobe = 1.0 + 0.22 * Math.cos(3 * angle);
+                const yn = (y + height * 0.5) / height;
+                x *= lobe;
+                z *= lobe;
+                if (yn > 0.85) y -= (yn - 0.85) * height * 0.35;
+                pos.setXYZ(i, x, y, z);
+            }
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        function addDualMesh(parent, geo, mats, pos, rot) {
+            const mesh = new THREE.Mesh(geo, mats.solid);
+            const wire = new THREE.Mesh(geo, mats.wire);
+            if (pos) { mesh.position.copy(pos); wire.position.copy(pos); }
+            if (rot) { mesh.rotation.copy(rot); wire.rotation.copy(rot); }
+            if (mats.wire.opacity > 0.4) {
+                wire.scale.setScalar(1.06);
+            }
+            parent.add(mesh);
+            parent.add(wire);
+            return mesh;
+        }
+
+        function buildBlueZeroRing() {
+            const group = new THREE.Group();
+            const ringMat = createBlueRingMaterial();
+            const torusGeo = new THREE.TorusGeometry(0.95, 0.21, 22, 46);
+            group.add(new THREE.Mesh(torusGeo, ringMat));
+            return group;
+        }
+
+        function buildCipherMesh(digit, stateType) {
+            if (digit === 0) return buildBlueZeroRing();
+
+            const group = new THREE.Group();
+            const mats = createStateMaterials(stateType);
+            const stickLen = 2.6;
+            const stickR = 0.19;
+
+            const buildStraightStick = () => {
+                const curve = new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(0, -stickLen * 0.5, 0),
+                    new THREE.Vector3(0, 0, 0),
+                    new THREE.Vector3(0, stickLen * 0.5, 0)
+                ]);
+                addDualMesh(group, new THREE.TubeGeometry(curve, 18, stickR, 14, false), mats);
+                const cap = new THREE.SphereGeometry(stickR, 12, 10);
+                addDualMesh(group, cap, mats, new THREE.Vector3(0, stickLen * 0.5, 0));
+                addDualMesh(group, cap, mats, new THREE.Vector3(0, -stickLen * 0.5, 0));
+            };
+
+            let lStart, lEnd, lElbow;
+            const buildOrgL = () => {
+                const lCurve = new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(-0.62,  1.20, 0),
+                    new THREE.Vector3(-0.66,  0.28, 0),
+                    new THREE.Vector3(-0.46, -0.48, 0),
+                    new THREE.Vector3( 0.18, -0.72, 0),
+                    new THREE.Vector3( 1.00, -0.68, 0)
+                ], false, 'catmullrom', 0.5);
+                lStart = lCurve.getPoint(0);
+                lElbow = lCurve.getPoint(0.5);
+                lEnd   = lCurve.getPoint(1);
+                addDualMesh(group, new THREE.TubeGeometry(lCurve, 26, stickR, 14, false), mats);
+                const cap = new THREE.SphereGeometry(stickR, 12, 10);
+                addDualMesh(group, cap, mats, lStart);
+                addDualMesh(group, cap, mats, lEnd);
+            };
+
+            switch (digit) {
+                case 1:
+                    buildStraightStick();
+                    addDualMesh(group, createSoftTetraGeo(0.86, 0.52), mats, new THREE.Vector3(0, 1.08, 0));
+                    break;
+                case 2:
+                    buildStraightStick();
+                    addDualMesh(group, createRoundedCubeGeo(0.46), mats, new THREE.Vector3(0, 1.15, 0));
+                    break;
+                case 3:
+                    buildStraightStick();
+                    addDualMesh(group, new THREE.SphereGeometry(0.46, 18, 14), mats, new THREE.Vector3(0, 1.15, 0));
+                    break;
+                case 4:
+                    buildOrgL();
+                    break;
+                case 5:
+                    buildOrgL();
+                    addDualMesh(group, new THREE.SphereGeometry(0.48, 18, 14), mats, lElbow);
+                    break;
+                case 6:
+                    buildOrgL();
+                    addDualMesh(group, new THREE.SphereGeometry(0.38, 16, 12), mats, lStart);
+                    addDualMesh(group, new THREE.SphereGeometry(0.38, 16, 12), mats, lEnd);
+                    break;
+                case 7:
+                    buildOrgL();
+                    addDualMesh(
+                        group,
+                        createSoftTetraGeo(0.82, 0.48),
+                        mats,
+                        lElbow.clone().add(new THREE.Vector3(0.05, 0.12, 0)),
+                        new THREE.Euler(0, 0, -Math.PI * 0.25)
+                    );
+                    break;
+                case 8:
+                    buildStraightStick();
+                    addDualMesh(group, createRoundedCubeGeo(0.40), mats, new THREE.Vector3(0,  1.18, 0));
+                    addDualMesh(group, createRoundedCubeGeo(0.40), mats, new THREE.Vector3(0, -1.18, 0));
+                    break;
+                case 9:
+                    buildStraightStick();
+                    addDualMesh(group, createSoftTetraGeo(0.76, 0.46), mats, new THREE.Vector3(0,  1.12, 0));
+                    addDualMesh(group, createSoftTetraGeo(0.76, 0.46), mats, new THREE.Vector3(0, -1.04, 0));
+                    break;
+                case 10:
+                    // 10: LA TRINIDAD COMPLETA — Palo único con Cubo suave (abajo), Esfera (centro) y Tetraedro (arriba)
+                    buildStraightStick();
+                    addDualMesh(group, createRoundedCubeGeo(0.42), mats, new THREE.Vector3(0, -1.16, 0));
+                    addDualMesh(group, new THREE.SphereGeometry(0.42, 20, 16), mats, new THREE.Vector3(0, 0.0, 0));
+                    addDualMesh(group, createSoftTetraGeo(0.86, 0.50), mats, new THREE.Vector3(0, 1.12, 0));
+                    break;
+            }
+            return group;
+        }
+
+        function buildAssembly(digit, stateType, scaleObj) {
+            if (scaleObj.mode === 'zero') return buildBlueZeroRing();
+
+            const root = new THREE.Group();
+            const cipherGroup = buildCipherMesh(digit, stateType);
+            root.add(cipherGroup);
+
+            const ringMat = createBlueRingMaterial();
+            if (scaleObj.mode === 'pow') {
+                // Eslabones azules encadenados al palo
+                const linkGeo = new THREE.TorusGeometry(0.48, 0.095, 16, 32);
+                for (let i = 0; i < scaleObj.rings; i++) {
+                    const link = new THREE.Mesh(linkGeo, ringMat);
+                    if (i === 0) {
+                        link.position.set(0, -0.4, 0);
+                        link.rotation.set(Math.PI / 2, 0, 0);
+                    } else {
+                        link.position.set(0.72 * i, -0.4, 0);
+                        link.rotation.set(i % 2 === 0 ? Math.PI / 2 : 0, 0, 0);
+                    }
+                    root.add(link);
+                }
+            } else if (scaleObj.mode === 'dec') {
+                // Anillos azules concéntricos que enmarcan la cifra
+                const shrink = scaleObj.rings === 1 ? 0.62 : (scaleObj.rings === 2 ? 0.48 : 0.38);
+                cipherGroup.scale.setScalar(shrink);
+                for (let i = 0; i < scaleObj.rings; i++) {
+                    const r = 1.32 + i * 0.42;
+                    const decRing = new THREE.Mesh(new THREE.TorusGeometry(r, 0.1, 18, 48), ringMat);
+                    decRing.rotation.set(i * 0.35, i * 0.5, 0);
+                    root.add(decRing);
+                }
+            }
+            return root;
+        }
+
+        /**
+         * ============================================================================
+         * 5. RECONSTRUCCIÓN DE ESCENA Y ACTUALIZACIÓN DE UI
+         * ============================================================================
+         */
+        function getScaleObj() {
+            return SCALES.find(s => s.key === currentScaleKey) || SCALES[0];
+        }
+
+        function formatNumberES(num) {
+            return num === 0 ? '0' : num.toLocaleString('es-ES', { maximumFractionDigits: 4 });
+        }
+
+        function rebuildScene() {
+            while (stageGroup.children.length > 0) {
+                stageGroup.remove(stageGroup.children[0]);
+            }
+            floatingItems = [];
+            stageGroup.rotation.set(curRotX, curRotY, 0);
+
+            const scaleObj = getScaleObj();
+
+            if (axisMode) {
+                // EJE SIMÉTRICO (−10 · 0 · +10)
+                // Anillo Azul (0) en el centro exacto como portal/frontera
+                const zeroPortal = buildBlueZeroRing();
+                zeroPortal.scale.setScalar(1.08);
+                zeroPortal.position.set(0, 0, 0);
+                stageGroup.add(zeroPortal);
+                floatingItems.push({ group: zeroPortal, basePos: zeroPortal.position.clone(), phase: 0 });
+
+                // Suave línea de energía/guía central que une el eje completo
+                const spacing = 1.68;
+                const halfSpan = spacing * 10 + 1.4;
+                const lineGeo = new THREE.CylinderGeometry(0.032, 0.032, halfSpan * 2, 10);
+                lineGeo.rotateZ(Math.PI / 2);
+                const lineMat = new THREE.MeshBasicMaterial({
+                    color: 0x60a5fa,
+                    transparent: true,
+                    opacity: 0.34
+                });
+                const guideLine = new THREE.Mesh(lineGeo, lineMat);
+                stageGroup.add(guideLine);
+
+                // Izquierda: 10 cifras del estado Naranja (Octet-Truss) de −1 (cerca del 0) a −10 (extremo)
+                for (let d = 1; d <= 10; d++) {
+                    const x = -0.95 - d * spacing;
+                    const negMesh = buildCipherMesh(d, 'orange');
+                    negMesh.scale.setScalar(0.56);
+                    negMesh.position.set(x, 0, 0);
+                    stageGroup.add(negMesh);
+                    floatingItems.push({ group: negMesh, basePos: negMesh.position.clone(), phase: -d * 0.45 });
+                }
+
+                // Derecha: 10 cifras del estado Verde (Weaire-Phelan) de +1 (cerca del 0) a +10 (extremo)
+                for (let d = 1; d <= 10; d++) {
+                    const x = 0.95 + d * spacing;
+                    const posMesh = buildCipherMesh(d, 'green');
+                    posMesh.scale.setScalar(0.56);
+                    posMesh.position.set(x, 0, 0);
+                    stageGroup.add(posMesh);
+                    floatingItems.push({ group: posMesh, basePos: posMesh.position.clone(), phase: d * 0.45 });
+                }
+
+                targetRotX = 0.08;
+                targetRotY = 0;
+                targetCamDist = window.innerWidth < 640 ? 25.0 : 19.5;
+            } else if (matrixMode) {
+                const st = currentState === 'orange' ? 'orange' : 'green';
+                const colGap = 2.05;
+                const rowGap = 2.95;
+                for (let d = 1; d <= 10; d++) {
+                    const row = d <= 5 ? 0 : 1;
+                    const col = (d - 1) % 5;
+                    const x = (col - 2) * colGap - 0.9;
+                    const y = row === 0 ? rowGap * 0.5 : -rowGap * 0.5;
+                    const m = buildCipherMesh(d, st);
+                    m.scale.setScalar(0.65);
+                    m.position.set(x, y, 0);
+                    stageGroup.add(m);
+                    floatingItems.push({ group: m, basePos: m.position.clone(), phase: d * 0.55 });
+                }
+                // Anillo Azul (0) separado a la derecha
+                const zeroOp = buildBlueZeroRing();
+                zeroOp.scale.setScalar(0.75);
+                zeroOp.position.set(5.0, 0, 0);
+                stageGroup.add(zeroOp);
+                floatingItems.push({ group: zeroOp, basePos: zeroOp.position.clone(), phase: 0 });
+                targetCamDist = window.innerWidth < 640 ? 18.5 : 13.5;
+            } else if (scaleObj.mode === 'zero') {
+                const zeroAsm = buildBlueZeroRing();
+                stageGroup.add(zeroAsm);
+                floatingItems.push({ group: zeroAsm, basePos: new THREE.Vector3(0, 0, 0), phase: 0 });
+                targetCamDist = 6.2;
+            } else if (currentState === 'both') {
+                const g = buildAssembly(currentCipher, 'green', scaleObj);
+                const o = buildAssembly(currentCipher, 'orange', scaleObj);
+                const offset = scaleObj.mode === 'dec' ? 2.4 : (scaleObj.mode === 'pow' ? 2.6 : 1.7);
+                g.position.set(-offset, 0, 0);
+                o.position.set(offset, 0, 0);
+                stageGroup.add(g);
+                stageGroup.add(o);
+                floatingItems.push({ group: g, basePos: g.position.clone(), phase: 0 });
+                floatingItems.push({ group: o, basePos: o.position.clone(), phase: Math.PI });
+                targetCamDist = window.innerWidth < 640 ? 10.5 : 8.5;
+            } else {
+                const asm = buildAssembly(currentCipher, currentState, scaleObj);
+                stageGroup.add(asm);
+                floatingItems.push({ group: asm, basePos: new THREE.Vector3(0, 0, 0), phase: 0 });
+                targetCamDist = scaleObj.mode === 'dec' ? 8.2 : (scaleObj.mode === 'pow' ? 7.8 : 6.5);
+            }
+
+            updateUI(scaleObj);
+        }
+
+        function updateUI(scaleObj) {
+            document.querySelectorAll('.cipher-btn').forEach(btn => {
+                btn.classList.toggle('active', !axisMode && !matrixMode && scaleObj.mode !== 'zero' && parseInt(btn.dataset.cipher, 10) === currentCipher);
+            });
+            document.getElementById('btn-axis').classList.toggle('border-blue-300', axisMode);
+            document.getElementById('btn-quick-axis').classList.toggle('bg-blue-500/45', axisMode);
+            document.getElementById('btn-matrix').classList.toggle('border-emerald-300', matrixMode);
+            document.getElementById('btn-quick-matrix').classList.toggle('bg-emerald-500/30', matrixMode);
+
+            document.querySelectorAll('.state-btn').forEach(btn => {
+                btn.classList.remove('active-green', 'active-orange', 'active-both');
+                if (btn.dataset.state === currentState) {
+                    if (currentState === 'green') btn.classList.add('active-green');
+                    else if (currentState === 'orange') btn.classList.add('active-orange');
+                    else btn.classList.add('active-both');
+                }
+            });
+
+            document.querySelectorAll('.scale-btn').forEach(btn => {
+                btn.classList.toggle('active', !axisMode && !matrixMode && btn.dataset.scale === currentScaleKey);
+            });
+
+            const info = CIPHERS[currentCipher];
+            document.getElementById('badge-structure').textContent = axisMode ? 'Eje Simétrico' : (matrixMode ? 'Matriz 5×2' : (scaleObj.mode === 'zero' ? 'Operador 0' : info.skel));
+            document.getElementById('badge-scale-mode').textContent = axisMode
+                ? '0 Centro'
+                : (matrixMode
+                    ? '0 Aparte'
+                    : (scaleObj.mode === 'zero' ? '0 Puro' : (scaleObj.mode === 'unit' ? 'Ninguno' : scaleObj.label)));
+
+            const expr = document.getElementById('expression-readout');
+            const desc = document.getElementById('cipher-description');
+
+            if (axisMode) {
+                expr.textContent = '−10 · 0 · +10';
+                desc.textContent = 'Anillo Azul (0) en el centro · Naranja (−1 a −10) a la izquierda · Verde (+1 a +10) a la derecha.';
+            } else if (matrixMode) {
+                expr.textContent = 'Matriz 1–10 + Operador 0';
+                desc.textContent = 'Las 10 cifras reales flotando junto al Anillo Azul (derecha).';
+            } else if (scaleObj.mode === 'zero') {
+                expr.textContent = '0 · Operador Azul Puro';
+                desc.textContent = 'El Anillo Azul es independiente de las 10 cifras (1–10).';
+            } else {
+                const stTxt = currentState === 'green' ? 'Verde' : (currentState === 'orange' ? 'Naranja' : 'Ambos');
+                const cTxt = currentCipher === 10 ? '10 (Trinidad)' : `${currentCipher}`;
+                expr.textContent = scaleObj.mode === 'unit'
+                    ? `${cTxt} · ${stTxt}`
+                    : `${currentCipher} × ${scaleObj.label.replace('×', '')} = ${formatNumberES(currentCipher * scaleObj.mult)} · ${stTxt}`;
+                desc.textContent = `${currentCipher} · ${info.name} — ${info.desc}`;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 6. EXPORTACIÓN REAL A .STL BINARIO
+         * ============================================================================
+         */
+        function exportBinarySTL() {
+            showToast('Generando .STL binario…');
+            setTimeout(() => {
+                try {
+                    const triangles = [];
+                    const scaleFactor = 20.0;
+                    const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+                    const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), norm = new THREE.Vector3();
+
+                    stageGroup.updateMatrixWorld(true);
+                    stageGroup.traverse(obj => {
+                        if (!obj.isMesh || obj.material.wireframe) return;
+                        const geo = obj.geometry;
+                        const pos = geo.attributes.position;
+                        const idx = geo.index;
+                        const mat = obj.matrixWorld;
+
+                        const pushTri = (i1, i2, i3) => {
+                            vA.fromBufferAttribute(pos, i1).applyMatrix4(mat).multiplyScalar(scaleFactor);
+                            vB.fromBufferAttribute(pos, i2).applyMatrix4(mat).multiplyScalar(scaleFactor);
+                            vC.fromBufferAttribute(pos, i3).applyMatrix4(mat).multiplyScalar(scaleFactor);
+                            e1.subVectors(vB, vA);
+                            e2.subVectors(vC, vA);
+                            norm.crossVectors(e1, e2).normalize();
+                            triangles.push([norm.x, norm.y, norm.z, vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z]);
+                        };
+
+                        if (idx) {
+                            for (let i = 0; i < idx.count; i += 3) {
+                                pushTri(idx.getX(i), idx.getX(i + 1), idx.getX(i + 2));
+                            }
+                        } else {
+                            for (let i = 0; i < pos.count; i += 3) {
+                                pushTri(i, i + 1, i + 2);
+                            }
+                        }
+                    });
+
+                    const buf = new ArrayBuffer(84 + triangles.length * 50);
+                    const view = new DataView(buf);
+                    const header = `NILDA_${currentState}_${currentCipher}_${currentScaleKey}`;
+                    for (let i = 0; i < Math.min(80, header.length); i++) view.setUint8(i, header.charCodeAt(i));
+                    view.setUint32(80, triangles.length, true);
+
+                    let offset = 84;
+                    for (let i = 0; i < triangles.length; i++) {
+                        const t = triangles[i];
+                        for (let k = 0; k < 12; k++) {
+                            view.setFloat32(offset, t[k], true);
+                            offset += 4;
+                        }
+                        view.setUint16(offset, 0, true);
+                        offset += 2;
+                    }
+
+                    const blob = new Blob([buf], { type: 'application/octet-stream' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `nilda_${axisMode ? 'eje_simetrico' : (matrixMode ? 'matriz_1_10' : 'cifra_' + currentCipher)}_${currentState}.stl`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    showToast(`✅ STL descargado (${triangles.length.toLocaleString('es-ES')} triángulos)`);
+                } catch (err) {
+                    console.error(err);
+                    showToast('❌ Error al generar el archivo .STL');
+                }
+            }, 40);
+        }
+
+        /**
+         * ============================================================================
+         * 7. CONTROL DE CÁMARA TÁCTIL Y RATÓN EN JS PURO
+         * ============================================================================
+         */
+        function bindCameraControls(domEl) {
+            domEl.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                lastX = e.clientX;
+                lastY = e.clientY;
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const dx = e.clientX - lastX;
+                const dy = e.clientY - lastY;
+                lastX = e.clientX;
+                lastY = e.clientY;
+                targetRotY += dx * 0.008;
+                targetRotX = Math.max(-1.4, Math.min(1.4, targetRotX + dy * 0.008));
+            });
+            window.addEventListener('mouseup', () => { isDragging = false; });
+
+            domEl.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                targetCamDist = Math.max(3.2, Math.min(34, targetCamDist + e.deltaY * 0.008));
+            }, { passive: false });
+
+            domEl.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    isDragging = true;
+                    lastX = e.touches[0].clientX;
+                    lastY = e.touches[0].clientY;
+                    lastPinchDist = null;
+                } else if (e.touches.length === 2) {
+                    isDragging = false;
+                    const dx = e.touches[0].clientX - e.touches[1].clientX;
+                    const dy = e.touches[0].clientY - e.touches[1].clientY;
+                    lastPinchDist = Math.hypot(dx, dy);
+                }
+            }, { passive: true });
+
+            domEl.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && isDragging) {
+                    const dx = e.touches[0].clientX - lastX;
+                    const dy = e.touches[0].clientY - lastY;
+                    lastX = e.touches[0].clientX;
+                    lastY = e.touches[0].clientY;
+                    targetRotY += dx * 0.009;
+                    targetRotX = Math.max(-1.4, Math.min(1.4, targetRotX + dy * 0.009));
+                } else if (e.touches.length === 2 && lastPinchDist !== null) {
+                    const dx = e.touches[0].clientX - e.touches[1].clientX;
+                    const dy = e.touches[0].clientY - e.touches[1].clientY;
+                    const d = Math.hypot(dx, dy);
+                    targetCamDist = Math.max(3.2, Math.min(34, targetCamDist - (d - lastPinchDist) * 0.032));
+                    lastPinchDist = d;
+                }
+            }, { passive: true });
+
+            domEl.addEventListener('touchend', () => {
+                isDragging = false;
+                lastPinchDist = null;
+            }, { passive: true });
+        }
+
+        /**
+         * ============================================================================
+         * 8. UI Y CICLO DE VIDA ROBUSTO (DOMContentLoaded + ResizeObserver)
+         * ============================================================================
+         */
+        function applyPanelState() {
+            const panel = document.getElementById('control-panel');
+            if (!panel) return;
+            if (panelOpen) {
+                panel.style.opacity = '1';
+                panel.style.transform = 'translateY(0)';
+                panel.style.pointerEvents = 'auto';
+            } else {
+                panel.style.opacity = '0';
+                panel.style.transform = 'translateY(28px)';
+                panel.style.pointerEvents = 'none';
+            }
+        }
+
+        function initUI() {
+            const cipherGrid = document.getElementById('cipher-grid');
+            for (let i = 1; i <= 10; i++) {
+                const btn = document.createElement('button');
+                btn.dataset.cipher = i;
+                btn.textContent = i;
+                btn.className = 'cipher-btn mono py-2 rounded-xl bg-slate-900/80 border border-slate-700/70 text-xs font-bold text-slate-200 hover:border-slate-400 transition active:scale-95';
+                btn.addEventListener('click', () => {
+                    axisMode = false;
+                    matrixMode = false;
+                    if (currentScaleKey === '0') currentScaleKey = 'none';
+                    currentCipher = i;
+                    rebuildScene();
+                });
+                cipherGrid.appendChild(btn);
+            }
+
+            const scaleGrid = document.getElementById('scale-grid');
+            SCALES.forEach(s => {
+                const btn = document.createElement('button');
+                btn.dataset.scale = s.key;
+                btn.textContent = s.label;
+                btn.className = 'scale-btn mono py-1.5 px-1 rounded-lg bg-slate-900/80 border border-blue-500/30 text-[10px] sm:text-[11px] font-semibold text-blue-200 hover:border-blue-400 transition active:scale-95';
+                btn.addEventListener('click', () => {
+                    axisMode = false;
+                    matrixMode = false;
+                    currentScaleKey = s.key;
+                    rebuildScene();
+                });
+                scaleGrid.appendChild(btn);
+            });
+
+            document.querySelectorAll('.state-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    axisMode = false;
+                    currentState = btn.dataset.state;
+                    rebuildScene();
+                });
+            });
+
+            const toggleAxis = () => {
+                axisMode = true;
+                matrixMode = false;
+                autoRotate = false;
+                document.getElementById('label-rot').textContent = 'Auto-rotar: No';
+                rebuildScene();
+            };
+            document.getElementById('btn-axis').addEventListener('click', toggleAxis);
+            document.getElementById('btn-quick-axis').addEventListener('click', toggleAxis);
+
+            const toggleMatrix = () => {
+                axisMode = false;
+                matrixMode = !matrixMode;
+                rebuildScene();
+            };
+            document.getElementById('btn-matrix').addEventListener('click', toggleMatrix);
+            document.getElementById('btn-quick-matrix').addEventListener('click', toggleMatrix);
+
+            const togglePanel = () => {
+                panelOpen = !panelOpen;
+                applyPanelState();
+            };
+            document.getElementById('btn-toggle-panel').addEventListener('click', togglePanel);
+            document.getElementById('btn-quick-controls').addEventListener('click', togglePanel);
+            document.getElementById('btn-close-panel').addEventListener('click', () => {
+                panelOpen = false;
+                applyPanelState();
+            });
+
+            document.getElementById('btn-autorotate').addEventListener('click', () => {
+                autoRotate = !autoRotate;
+                document.getElementById('label-rot').textContent = autoRotate ? 'Auto-rotar: Sí' : 'Auto-rotar: No';
+            });
+            document.getElementById('label-rot').textContent = autoRotate ? 'Auto-rotar: Sí' : 'Auto-rotar: No';
+
+            document.getElementById('btn-export-stl').addEventListener('click', exportBinarySTL);
+            document.getElementById('btn-quick-stl').addEventListener('click', exportBinarySTL);
+
+            applyPanelState();
+        }
+
+        function resizeRenderer() {
+            if (!renderer || !camera) return;
+            const w = window.innerWidth || document.documentElement.clientWidth || 360;
+            const h = window.innerHeight || document.documentElement.clientHeight || 640;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(w, h, false);
+        }
+
+        function initThree() {
+            if (typeof THREE === 'undefined') {
+                throw new Error('Three.js no se ha cargado correctamente. Revisa tu conexión.');
+            }
+            const container = document.getElementById('canvas-container');
+            const w = window.innerWidth || document.documentElement.clientWidth || 360;
+            const h = window.innerHeight || document.documentElement.clientHeight || 640;
+
+            foamTexture = createCellularBumpTexture(256, 22);
+            clock = new THREE.Clock();
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 120);
+            camera.position.set(0, 0, camDist);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(w, h, false);
+            renderer.setClearColor(0x000000, 0);
+            container.innerHTML = '';
+            container.appendChild(renderer.domElement);
+
+            // Iluminación intensa y equilibrada sobre fondo azul noche
+            scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+            scene.add(new THREE.HemisphereLight(0xffffff, 0x223344, 0.9));
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.2);
+            keyLight.position.set(6, 10, 9);
+            scene.add(keyLight);
+
+            const rimWarm = new THREE.PointLight(0xfdba74, 1.0, 35);
+            rimWarm.position.set(-7, -3, -6);
+            scene.add(rimWarm);
+
+            const rimCool = new THREE.PointLight(0x60a5fa, 1.1, 35);
+            rimCool.position.set(7, 4, -6);
+            scene.add(rimCool);
+
+            stageGroup = new THREE.Group();
+            scene.add(stageGroup);
+
+            // Partículas ambientales sutiles
+            const pGeo = new THREE.BufferGeometry();
+            const pPos = new Float32Array(120 * 3);
+            for (let i = 0; i < pPos.length; i++) pPos[i] = (Math.random() - 0.5) * 26;
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+            ambientParticles = new THREE.Points(pGeo, new THREE.PointsMaterial({
+                color: 0x94a3b8,
+                size: 0.06,
+                transparent: true,
+                opacity: 0.42
+            }));
+            scene.add(ambientParticles);
+
+            bindCameraControls(renderer.domElement);
+            window.addEventListener('resize', resizeRenderer);
+            if (typeof ResizeObserver !== 'undefined') {
+                new ResizeObserver(resizeRenderer).observe(container);
+            }
+            setTimeout(resizeRenderer, 120);
+            setTimeout(resizeRenderer, 450);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!renderer || !scene || !camera) return;
+            const t = clock.getElapsedTime();
+
+            if (autoRotate && !isDragging) {
+                targetRotY += 0.0045;
+            }
+            curRotX += (targetRotX - curRotX) * 0.08;
+            curRotY += (targetRotY - curRotY) * 0.08;
+            camDist += (targetCamDist - camDist) * 0.08;
+
+            camera.position.z = camDist;
+            stageGroup.rotation.x = curRotX;
+            stageGroup.rotation.y = curRotY;
+
+            for (let i = 0; i < floatingItems.length; i++) {
+                const it = floatingItems[i];
+                it.group.position.y = it.basePos.y + Math.sin(t * 1.2 + it.phase) * 0.14;
+            }
+            if (ambientParticles) ambientParticles.rotation.y = t * 0.015;
+
+            renderer.render(scene, camera);
+        }
+
+        function boot() {
+            try {
+                initThree();
+                initUI();
+                rebuildScene();
+                animate();
+            } catch (err) {
+                console.error(err);
+                showFatalError(err && err.message ? err.message : 'Error inicializando WebGL.');
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', boot);
+        } else {
+            boot();
+        }
+    </script>
+</body>
+</html>
+```
