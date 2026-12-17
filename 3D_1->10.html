@@ -1,0 +1,1005 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Laboratorio Celular 3D · Código Espacial 1–10 (Base 5×2)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js r128 & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 42%, #0a2420 0%, #04100e 58%, #020708 100%);
+            color: #ecfdf5;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            touch-action: none;
+        }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        /* HUD Espacial Translúcido */
+        .hud-glass {
+            background: rgba(5, 19, 17, 0.74);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(52, 211, 153, 0.24);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+        }
+        /* Drawer Lateral Plegable */
+        .drawer-panel {
+            transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+        }
+        .drawer-closed {
+            transform: translateX(116%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .drawer-open {
+            transform: translateX(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+        /* Botones del Dock */
+        .dock-num {
+            transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .dock-num:active { transform: scale(0.92); }
+        .dock-num.active {
+            background: linear-gradient(135deg, #d1fae5 0%, #10b981 100%);
+            color: #021410;
+            font-weight: 800;
+            border-color: #a7f3d0;
+            box-shadow: 0 0 18px rgba(16, 185, 129, 0.72);
+            transform: translateY(-2px) scale(1.06);
+        }
+        .dock-num.passed {
+            background: rgba(16, 185, 129, 0.16);
+            border-color: rgba(52, 211, 153, 0.38);
+            color: #a7f3d0;
+        }
+        /* Sliders ergonómicos */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+            height: 24px;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #10b981;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.85);
+            border: 2px solid #ecfdf5;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: rgba(52, 211, 153, 0.22);
+            border-radius: 999px;
+        }
+        @keyframes pulseAura {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+            70% { box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        .speaking-ring { animation: pulseAura 0.7s ease-out; }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(16, 185, 129, 0.35); border-radius: 99px; }
+    </style>
+</head>
+<body>
+
+    <!-- LIENZO 3D AL 100% -->
+    <div id="canvas-container" class="fixed inset-0 w-screen h-screen z-0"></div>
+
+    <!-- INSIGNIA SUPERIOR IZQUIERDA: CIFRA ACTUAL, FAMILIA 5×2 Y PROGRESIÓN VERDE -->
+    <div class="fixed top-3 left-3 sm:top-4 sm:left-4 z-10 pointer-events-none">
+        <div id="hud-badge" class="hud-glass rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 pointer-events-auto flex items-center gap-3.5 max-w-[82vw] sm:max-w-md">
+            <div id="hud-digit-box" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex flex-col items-center justify-center text-slate-950 shadow-lg shrink-0 transition-all duration-300" style="background: linear-gradient(135deg, #ecfdf5, #a7f3d0);">
+                <span id="hud-big-digit" class="text-xl sm:text-2xl font-extrabold mono leading-none">1</span>
+                <span id="hud-skeleton" class="text-[8px] uppercase font-bold tracking-wider mt-0.5">PALO</span>
+            </div>
+            <div class="min-w-0">
+                <h1 id="hud-title" class="text-xs sm:text-sm font-bold tracking-tight text-emerald-50 truncate">
+                    1 · Palo puro
+                </h1>
+                <div class="flex items-center gap-2 mt-0.5">
+                    <span id="hud-green-pct" class="text-[11px] font-bold text-emerald-300 mono">10% Verde</span>
+                    <span class="text-emerald-800">•</span>
+                    <span id="hud-family" class="text-[10px] sm:text-[11px] text-emerald-100/80 truncate">Base 5×2 · Trazo puro</span>
+                </div>
+                <div class="w-36 sm:w-48 h-1.5 bg-slate-950/90 rounded-full overflow-hidden mt-1.5">
+                    <div id="hud-green-bar" class="h-full rounded-full transition-all duration-300" style="width: 10%; background: linear-gradient(90deg, #dcfce7, #34d399, #059669);"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONTROLES SUPERIORES DERECHA: VR / PANTALLA COMPLETA Y AJUSTES/STL -->
+    <div class="fixed top-3 right-3 sm:top-4 sm:right-4 z-20 flex items-center gap-2">
+        <button id="btn-vr-fs" class="hud-glass hover:bg-emerald-950/80 active:scale-95 transition px-3 py-2.5 sm:px-3.5 rounded-2xl text-xs font-semibold text-emerald-100 flex items-center gap-1.5" title="Modo VR (WebXR) o Pantalla Completa">
+            <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+            </svg>
+            <span class="hidden sm:inline">VR / Pantalla</span>
+        </button>
+
+        <button id="btn-toggle-drawer" class="hud-glass hover:bg-emerald-950/80 active:scale-95 transition px-3.5 py-2.5 rounded-2xl text-xs font-bold text-emerald-200 border-emerald-400/40 flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+            </svg>
+            <span>Ajustes / STL</span>
+        </button>
+    </div>
+
+    <!-- PANEL TÉCNICO PLEGABLE (OCULTO POR DEFECTO) -->
+    <aside id="settings-drawer" class="drawer-panel drawer-closed fixed top-16 sm:top-20 right-3 sm:right-4 bottom-32 sm:bottom-24 w-[calc(100vw-1.5rem)] max-w-xs hud-glass rounded-2xl p-4 z-30 flex flex-col justify-between overflow-y-auto">
+        <div class="space-y-4">
+            <div class="flex items-center justify-between border-b border-emerald-500/20 pb-2.5">
+                <div>
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-300">Laboratorio & STL</h2>
+                    <p class="text-[10px] text-emerald-100/60">Cáscara celular hueca · Sin aristas</p>
+                </div>
+                <button id="btn-close-drawer" class="w-7 h-7 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-emerald-200 flex items-center justify-center text-sm font-bold">✕</button>
+            </div>
+
+            <!-- Escala Física en mm -->
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <label for="slider-scale" class="text-emerald-50 font-medium">Escala Física (Largo)</label>
+                    <span id="val-scale" class="mono text-emerald-300 font-bold">75 mm</span>
+                </div>
+                <input id="slider-scale" type="range" min="30" max="100" step="5" value="75" class="w-full">
+            </div>
+
+            <!-- Densidad / Grosor Celular -->
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <label for="slider-density" class="text-emerald-50 font-medium">Densidad Celular Voronoi</label>
+                    <span id="val-density" class="mono text-emerald-300 font-bold">Media</span>
+                </div>
+                <input id="slider-density" type="range" min="1" max="3" step="1" value="2" class="w-full">
+            </div>
+
+            <!-- Velocidad del Bucle -->
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <label for="slider-speed" class="text-emerald-50 font-medium">Ritmo Bucle (1→10)</label>
+                    <span id="val-speed" class="mono text-emerald-300 font-bold">2.6 s</span>
+                </div>
+                <input id="slider-speed" type="range" min="1.2" max="4.5" step="0.2" value="2.6" class="w-full">
+            </div>
+
+            <!-- Opciones Visuales -->
+            <div class="pt-1 border-t border-emerald-500/15 space-y-2">
+                <label class="flex items-center justify-between cursor-pointer py-1.5 px-2.5 rounded-xl bg-slate-900/75 hover:bg-slate-800/75 transition">
+                    <span class="text-xs text-emerald-50">Partículas Espaciales</span>
+                    <input id="toggle-particles" type="checkbox" checked class="w-4 h-4 accent-emerald-400 rounded">
+                </label>
+
+                <button id="btn-reset-view" class="w-full py-2 px-3 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-emerald-800/50 text-xs font-medium text-emerald-200 transition">
+                    🎯 Centrar Cámara 360°
+                </button>
+            </div>
+
+            <!-- Descripción Pedagógica -->
+            <div class="rounded-xl bg-slate-950/90 border border-emerald-500/20 p-2.5 text-[11px] space-y-1">
+                <div class="flex justify-between text-slate-400 mono">
+                    <span>Esqueleto:</span>
+                    <span id="stat-skel" class="text-emerald-200 font-semibold">Palo recto</span>
+                </div>
+                <div class="flex justify-between text-slate-400 mono">
+                    <span>Estructura:</span>
+                    <span class="text-teal-300 font-semibold">Cáscara Hueca</span>
+                </div>
+                <p id="stat-desc" class="text-emerald-100/75 text-[10px] leading-relaxed pt-1 border-t border-emerald-500/15">
+                    Trazo continuo redondeado sin esquinas ni base plana.
+                </p>
+            </div>
+        </div>
+
+        <!-- Exportación STL -->
+        <div class="pt-3 mt-3 border-t border-emerald-500/20 space-y-2">
+            <button id="btn-export-stl" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-300 via-emerald-400 to-teal-500 hover:from-emerald-200 hover:to-teal-400 text-slate-950 font-extrabold text-xs shadow-lg flex items-center justify-center gap-2 transition active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+                <span id="stl-label">Descargar .STL (Cifra 1)</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- DOCK INFERIOR COMPACTO -->
+    <div class="fixed bottom-3 left-2 right-2 sm:bottom-4 sm:left-4 sm:right-4 z-20 flex justify-center pointer-events-none">
+        <div class="hud-glass rounded-2xl p-2 sm:p-2.5 pointer-events-auto flex flex-col lg:flex-row items-center gap-2 max-w-full shadow-2xl">
+            
+            <!-- Selector Numérico 1-10 + Todos -->
+            <div class="flex items-center gap-1 w-full lg:w-auto overflow-x-auto pb-0.5 lg:pb-0">
+                <div id="dock-numbers" class="grid grid-cols-10 gap-1 shrink-0 flex-1"></div>
+                <button id="dock-btn-all" class="dock-num ml-1 px-2.5 py-2 sm:py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-teal-500/40 text-[11px] sm:text-xs font-bold text-teal-200 shrink-0 transition">
+                    5×2 Todos
+                </button>
+            </div>
+
+            <div class="hidden lg:block h-8 w-[1px] bg-emerald-500/20 mx-0.5"></div>
+
+            <!-- Botones de Acción: Bucle, Voz, Corte y Flotar -->
+            <div class="grid grid-cols-4 sm:flex items-center justify-center gap-1.5 w-full lg:w-auto">
+                <button id="btn-loop" class="px-2.5 py-2 sm:py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 active:scale-95 border border-emerald-400/40 text-emerald-200 text-xs font-bold flex items-center justify-center gap-1 transition">
+                    <span id="icon-loop">🔁</span>
+                    <span id="text-loop">Bucle</span>
+                </button>
+
+                <button id="btn-voice" class="px-2.5 py-2 sm:py-2.5 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 active:scale-95 border border-teal-400/40 text-teal-200 text-xs font-bold flex items-center justify-center gap-1 transition">
+                    <span id="icon-voice">🔊</span>
+                    <span id="text-voice">Voz</span>
+                </button>
+
+                <button id="btn-cutaway" class="px-2.5 py-2 sm:py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800/90 active:scale-95 border border-slate-700 text-emerald-100 text-xs font-bold flex items-center justify-center gap-1 transition">
+                    <span>✂️</span>
+                    <span class="truncate">Corte</span>
+                </button>
+
+                <button id="btn-float" class="px-2.5 py-2 sm:py-2.5 rounded-xl bg-emerald-500/30 border-emerald-400 text-emerald-200 active:scale-95 border text-xs font-bold flex items-center justify-center gap-1 transition">
+                    <span>🌊</span>
+                    <span>Flotar</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST FLOTANTE -->
+    <div id="toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-40 hud-glass px-4 py-2 rounded-full text-xs font-semibold text-emerald-200 border-emerald-400/50 text-center pointer-events-none"></div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. DEFINICIÓN DEL CÓDIGO ESPACIAL 1–10 (BASE 5×2: PALO VS. L ORGÁNICA)
+         * ============================================================================
+         */
+        const CODIGO_INFO = {
+            1: { word: "Uno", title: "Palo puro", skel: "Palo", fam: "Puro", desc: "Cápsula continua sin cabezal ni ángulos." },
+            2: { word: "Dos", title: "Palo + Tetraedro", skel: "Palo", fam: "Tetraedro", desc: "Tetraedro suave tipo paraguas (33% del largo)." },
+            3: { word: "Tres", title: "Palo + Cubo suave", skel: "Palo", fam: "Cubo suave", desc: "Superelipsoide/cojín sin aristas de 90° (30%)." },
+            4: { word: "Cuatro", title: "Palo + Esfera", skel: "Palo", fam: "Esfera", desc: "Esfera orgánica en un extremo (30%)." },
+            5: { word: "Cinco", title: "Palo + 2 extremos", skel: "Palo", fam: "Doble", desc: "Tetraedro suave en un extremo y cubo/esfera en el otro." },
+            6: { word: "Seis", title: "L orgánica pura", skel: "L curva", fam: "Puro", desc: "Tubo curvo continuo en L sin esquina de 90°." },
+            7: { word: "Siete", title: "L + Tetraedro", skel: "L curva", fam: "Tetraedro", desc: "Tetraedro suave integrado en la unión/codo (33%)." },
+            8: { word: "Ocho", title: "L + Cubo suave", skel: "L curva", fam: "Cubo suave", desc: "Cubo redondeado suave en un extremo (30%)." },
+            9: { word: "Nueve", title: "L + Esfera", skel: "L curva", fam: "Esfera", desc: "Esfera orgánica en el corazón de la unión (35%)." },
+            10:{ word: "Diez", title: "L + 2 Esferas", skel: "L curva", fam: "Doble", desc: "Dos esferas en los extremos (25%) y nudo sutil de completitud." }
+        };
+
+        let activeSelection = 1; // 1..10 o 'all'
+        let scaleMM = 75;
+        let densityLevel = 2; // 1: Baja, 2: Media, 3: Alta
+        let loopSpeedSec = 2.6;
+        let isLooping = false;
+        let loopTimer = null;
+        let voiceEnabled = true;
+        let cutawayMode = false;
+        let floatEnabled = true;
+
+        // Three.js
+        let scene, camera, renderer, controls;
+        let stageGroup, ambientParticles;
+        let clippingPlane;
+        let floatingItems = []; // { group, basePos, phase }
+        let clock = new THREE.Clock();
+        let audioCtx = null;
+
+        /**
+         * ============================================================================
+         * 2. TEXTURA PROCEDURAL DE ESPUMA CELULAR (VORONOI / WEAIRE-PHELAN)
+         * ============================================================================
+         */
+        let cellularTexture = null;
+        function createVoronoiCellularTexture(size = 256, cells = 22) {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const imgData = ctx.createImageData(size, size);
+            const data = imgData.data;
+
+            const pts = [];
+            for (let i = 0; i < cells; i++) {
+                pts.push({ x: Math.random() * size, y: Math.random() * size });
+            }
+
+            for (let y = 0; y < size; y++) {
+                for (let x = 0; x < size; x++) {
+                    let d1 = Infinity, d2 = Infinity;
+                    for (let i = 0; i < pts.length; i++) {
+                        let dx = Math.abs(x - pts[i].x);
+                        let dy = Math.abs(y - pts[i].y);
+                        if (dx > size / 2) dx = size - dx;
+                        if (dy > size / 2) dy = size - dy;
+                        const d = Math.sqrt(dx * dx + dy * dy);
+                        if (d < d1) { d2 = d1; d1 = d; }
+                        else if (d < d2) { d2 = d; }
+                    }
+                    const edge = d2 - d1;
+                    // Bordes celulares claros, centro de burbuja translúcido oscuro
+                    const val = Math.max(0, Math.min(255, Math.floor(255 * Math.pow(Math.max(0, 1 - edge / 9.5), 1.4))));
+                    const idx = (y * size + x) * 4;
+                    data[idx] = val;
+                    data[idx + 1] = val;
+                    data[idx + 2] = val;
+                    data[idx + 3] = Math.max(55, val);
+                }
+            }
+            ctx.putImageData(imgData, 0, 0);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            return tex;
+        }
+
+        /**
+         * ============================================================================
+         * 3. MATERIAL FÍSICO VERDE PROGRESIVO (10% AL 100%)
+         * ============================================================================
+         */
+        function getCellularMaterial(digit) {
+            const t = (digit - 1) / 9; // 0.0 -> 1.0
+            const color = new THREE.Color().setHSL(
+                0.40 + t * 0.03,     // Verde menta pálido -> Esmeralda profundo
+                0.42 + t * 0.54,     // Saturación
+                0.88 - t * 0.52      // Luminosidad
+            );
+            const wireColor = new THREE.Color().setHSL(
+                0.41 + t * 0.02,
+                0.65 + t * 0.30,
+                0.94 - t * 0.32
+            );
+
+            const planes = cutawayMode ? [clippingPlane] : [];
+
+            const shellMat = new THREE.MeshPhysicalMaterial({
+                color: color,
+                emissive: color.clone().multiplyScalar(0.18 + t * 0.16),
+                roughness: 0.24,
+                metalness: 0.06,
+                transmission: Math.max(0.05, 0.55 * (1 - t)),
+                transparent: true,
+                opacity: 0.36 + t * 0.56, // 10% más diáfano, 100% más denso
+                clearcoat: 0.65,
+                clearcoatRoughness: 0.16,
+                alphaMap: cellularTexture,
+                side: THREE.DoubleSide, // Crucial para ver el interior hueco con Corte Transversal
+                clippingPlanes: planes,
+                clipShadows: true
+            });
+
+            const wireMat = new THREE.MeshBasicMaterial({
+                color: wireColor,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.24 + t * 0.32,
+                clippingPlanes: planes
+            });
+
+            return { shellMat, wireMat, color };
+        }
+
+        /**
+         * ============================================================================
+         * 4. PRIMITIVAS ORGÁNICAS SIN ESQUINAS DE 90°
+         * ============================================================================
+         */
+        function getDetailSegs() {
+            if (densityLevel === 1) return { rad: 14, tub: 18, sph: 12 };
+            if (densityLevel === 3) return { rad: 28, tub: 36, sph: 24 };
+            return { rad: 20, tub: 26, sph: 16 };
+        }
+
+        // Superelipsoide / Cubo redondeado sin ángulos rectos de 90°
+        function createRoundedCubeGeometry(radius, p = 0.52) {
+            const { sph } = getDetailSegs();
+            const geo = new THREE.SphereGeometry(radius, sph * 1.4, sph * 1.2);
+            const pos = geo.attributes.position;
+            const sgn = v => (v < 0 ? -1 : v > 0 ? 1 : 0);
+            for (let i = 0; i < pos.count; i++) {
+                let x = pos.getX(i) / radius;
+                let y = pos.getY(i) / radius;
+                let z = pos.getZ(i) / radius;
+                // Mapeo superelipsoidal continuo (cojín orgánico)
+                const nx = sgn(x) * Math.pow(Math.abs(x), p);
+                const ny = sgn(y) * Math.pow(Math.abs(y), p);
+                const nz = sgn(z) * Math.pow(Math.abs(z), p);
+                pos.setXYZ(i, nx * radius * 0.92, ny * radius * 0.92, nz * radius * 0.92);
+            }
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        // Tetraedro suave/inflado (orientado tipo paraguas) sin puntas cortantes
+        function createSoftTetraGeometry(height, radius) {
+            const { sph } = getDetailSegs();
+            const geo = new THREE.ConeGeometry(radius, height, Math.max(12, sph), 6, false);
+            const pos = geo.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+                let x = pos.getX(i);
+                let y = pos.getY(i);
+                let z = pos.getZ(i);
+                // Perfil triangular suave (3 lóbulos inflados tipo paraguas)
+                const angle = Math.atan2(z, x);
+                const lobe = 1.0 + 0.19 * Math.cos(3 * angle);
+                // Redondear suavemente la punta superior y la falda inferior
+                const yn = (y + height * 0.5) / height; // 0 abajo -> 1 arriba
+                const puff = Math.sin(Math.min(1, Math.max(0, yn)) * Math.PI * 0.92 + 0.08);
+                x *= lobe * (0.88 + 0.18 * puff);
+                z *= lobe * (0.88 + 0.18 * puff);
+                if (yn > 0.85) y -= (yn - 0.85) * height * 0.38;
+                pos.setXYZ(i, x, y, z);
+            }
+            geo.computeVertexNormals();
+            return geo;
+        }
+
+        function addDualMesh(parent, geometry, shellMat, wireMat, pos, rot) {
+            const m = new THREE.Mesh(geometry, shellMat);
+            const w = new THREE.Mesh(geometry, wireMat);
+            if (pos) { m.position.copy(pos); w.position.copy(pos); }
+            if (rot) { m.rotation.copy(rot); w.rotation.copy(rot); }
+            parent.add(m);
+            parent.add(w);
+            return m;
+        }
+
+        /**
+         * ============================================================================
+         * 5. CONSTRUCTOR DE CADA CIFRA DEL CÓDIGO 1–10 (BASE 5×2)
+         * ============================================================================
+         * Largo de referencia normalizado = 4.0 unidades (en STL se escala a scaleMM).
+         */
+        function buildGlyphGroup(digit) {
+            const group = new THREE.Group();
+            group.userData = { digit };
+            const { shellMat, wireMat, color } = getCellularMaterial(digit);
+            const { rad, tub, sph } = getDetailSegs();
+
+            const stickLen = 3.8;
+            const stickR = 0.24;
+
+            if (digit <= 5) {
+                // ---- GRUPO 1–5: ESQUELETO PALO RECTO ORGÁNICO (CÁPSULA CONTINUA) ----
+                const curve = new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(0, -stickLen * 0.5, 0),
+                    new THREE.Vector3(0, 0, 0),
+                    new THREE.Vector3(0, stickLen * 0.5, 0)
+                ]);
+                const tubeGeo = new THREE.TubeGeometry(curve, tub, stickR, rad, false);
+                addDualMesh(group, tubeGeo, shellMat, wireMat);
+
+                // Remates semiesféricos para que no haya cortes planos
+                const capGeo = new THREE.SphereGeometry(stickR, sph, sph);
+                addDualMesh(group, capGeo, shellMat, wireMat, new THREE.Vector3(0, stickLen * 0.5, 0));
+                addDualMesh(group, capGeo, shellMat, wireMat, new THREE.Vector3(0, -stickLen * 0.5, 0));
+
+                if (digit === 2) {
+                    // 2: Palo + 1 Tetraedro suave/inflado (33% del largo) en un extremo
+                    const th = stickLen * 0.33;
+                    const tGeo = createSoftTetraGeometry(th, th * 0.62);
+                    addDualMesh(group, tGeo, shellMat, wireMat, new THREE.Vector3(0, stickLen * 0.38, 0));
+                } else if (digit === 3) {
+                    // 3: Palo + 1 Cubo redondeado (superelipsoide 30% del largo) en un extremo
+                    const cSize = stickLen * 0.30 * 0.58;
+                    const cGeo = createRoundedCubeGeometry(cSize);
+                    addDualMesh(group, cGeo, shellMat, wireMat, new THREE.Vector3(0, stickLen * 0.44, 0));
+                } else if (digit === 4) {
+                    // 4: Palo + 1 Esfera orgánica (30% del largo) en un extremo
+                    const sR = stickLen * 0.30 * 0.55;
+                    const sGeo = new THREE.SphereGeometry(sR, sph * 1.3, sph * 1.1);
+                    addDualMesh(group, sGeo, shellMat, wireMat, new THREE.Vector3(0, stickLen * 0.44, 0));
+                } else if (digit === 5) {
+                    // 5: Palo + 2 extremos (Tetraedro suave + Cubo redondeado/Esfera)
+                    const th = stickLen * 0.28;
+                    const tGeo = createSoftTetraGeometry(th, th * 0.6);
+                    addDualMesh(group, tGeo, shellMat, wireMat, new THREE.Vector3(0, stickLen * 0.40, 0));
+
+                    const sR = stickLen * 0.24 * 0.56;
+                    const cGeo = createRoundedCubeGeometry(sR);
+                    addDualMesh(group, cGeo, shellMat, wireMat, new THREE.Vector3(0, -stickLen * 0.46, 0));
+                }
+            } else {
+                // ---- GRUPO 6–10: ESQUELETO L ORGÁNICA (TUBO CURVO CONTINUO SIN 90°) ----
+                const lCurve = new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(-0.75,  1.65,  0.04),
+                    new THREE.Vector3(-0.82,  0.45,  0.00),
+                    new THREE.Vector3(-0.62, -0.58, -0.04), // Codo totalmente redondeado
+                    new THREE.Vector3( 0.15, -0.92, -0.02),
+                    new THREE.Vector3( 1.25, -0.88,  0.04)
+                ], false, 'catmullrom', 0.52);
+
+                const lGeo = new THREE.TubeGeometry(lCurve, Math.floor(tub * 1.4), stickR, rad, false);
+                addDualMesh(group, lGeo, shellMat, wireMat);
+
+                const capGeo = new THREE.SphereGeometry(stickR, sph, sph);
+                const startPt = lCurve.getPoint(0);
+                const endPt = lCurve.getPoint(1);
+                const elbowPt = lCurve.getPoint(0.5);
+                addDualMesh(group, capGeo, shellMat, wireMat, startPt);
+                addDualMesh(group, capGeo, shellMat, wireMat, endPt);
+
+                if (digit === 7) {
+                    // 7: L orgánica + 1 Tetraedro suave en la unión/codo (33%)
+                    const th = stickLen * 0.33;
+                    const tGeo = createSoftTetraGeometry(th, th * 0.62);
+                    addDualMesh(
+                        group, tGeo, shellMat, wireMat,
+                        elbowPt.clone().add(new THREE.Vector3(0.08, 0.18, 0)),
+                        new THREE.Euler(0, 0, -Math.PI * 0.25)
+                    );
+                } else if (digit === 8) {
+                    // 8: L orgánica + 1 Cubo redondeado en un extremo (30%)
+                    const cSize = stickLen * 0.30 * 0.56;
+                    const cGeo = createRoundedCubeGeometry(cSize);
+                    addDualMesh(group, cGeo, shellMat, wireMat, endPt);
+                } else if (digit === 9) {
+                    // 9: L orgánica + 1 Esfera orgánica en la unión (35%)
+                    const sR = stickLen * 0.35 * 0.52;
+                    const sGeo = new THREE.SphereGeometry(sR, sph * 1.3, sph * 1.1);
+                    addDualMesh(group, sGeo, shellMat, wireMat, elbowPt);
+                } else if (digit === 10) {
+                    // 10: L orgánica + 2 Esferas en extremos (25% c/u) + anillo de completitud en el codo
+                    const sR = stickLen * 0.25 * 0.56;
+                    const sGeo = new THREE.SphereGeometry(sR, sph * 1.2, sph * 1.0);
+                    addDualMesh(group, sGeo, shellMat, wireMat, startPt);
+                    addDualMesh(group, sGeo, shellMat, wireMat, endPt);
+
+                    // Detalle sutil de completitud en la unión
+                    const nodeGeo = new THREE.TorusGeometry(stickR * 1.65, stickR * 0.38, 12, 24);
+                    addDualMesh(
+                        group, nodeGeo, shellMat, wireMat,
+                        elbowPt,
+                        new THREE.Euler(Math.PI * 0.32, Math.PI * 0.22, 0)
+                    );
+                }
+            }
+
+            return { group, color };
+        }
+
+        /**
+         * ============================================================================
+         * 6. ACTUALIZACIÓN DE ESCENA (INDIVIDUAL O MATRIZ 5×2)
+         * ============================================================================
+         */
+        function clearStage() {
+            while (stageGroup.children.length > 0) {
+                stageGroup.remove(stageGroup.children[0]);
+            }
+            floatingItems = [];
+        }
+
+        function renderSelection(sel, speak = true) {
+            activeSelection = sel;
+            clearStage();
+
+            // Actualizar botones del Dock
+            for (let i = 1; i <= 10; i++) {
+                const b = document.getElementById(`dock-btn-${i}`);
+                if (!b) continue;
+                b.classList.remove('active', 'passed');
+                if (sel === i) b.classList.add('active');
+                else if (typeof sel === 'number' && i < sel) b.classList.add('passed');
+            }
+            const btnAll = document.getElementById('dock-btn-all');
+            if (sel === 'all') btnAll.classList.add('active');
+            else btnAll.classList.remove('active');
+
+            if (sel === 'all') {
+                // Vista comparativa 5×2 flotando en el espacio (Arriba 1-5 Palo, Abajo 6-10 L)
+                const spacingX = 3.2;
+                const spacingY = 4.6;
+                for (let d = 1; d <= 10; d++) {
+                    const row = d <= 5 ? 0 : 1;
+                    const col = (d - 1) % 5;
+                    const x = (col - 2) * spacingX;
+                    const y = row === 0 ? spacingY * 0.5 : -spacingY * 0.5;
+                    const { group } = buildGlyphGroup(d);
+                    group.scale.setScalar(0.84);
+                    group.position.set(x, y, 0);
+                    stageGroup.add(group);
+                    floatingItems.push({ group, basePos: new THREE.Vector3(x, y, 0), phase: d * 0.7 });
+                }
+                camera.position.set(0, 0.2, 16.5);
+                controls.target.set(0, 0, 0);
+                updateHUDAll();
+                if (speak) speakText("Vista comparativa cinco por dos. Arriba palos del uno al cinco. Abajo eles orgánicas del seis al diez.");
+            } else {
+                const { group, color } = buildGlyphGroup(sel);
+                group.scale.setScalar(scaleMM / 62);
+                stageGroup.add(group);
+                floatingItems.push({ group, basePos: new THREE.Vector3(0, 0, 0), phase: 0 });
+                updateHUDSingle(sel, color);
+                if (speak) {
+                    const info = CODIGO_INFO[sel];
+                    speakText(`${info.word}. ${info.title}.`);
+                }
+            }
+        }
+
+        function updateHUDSingle(digit, threeColor) {
+            const info = CODIGO_INFO[digit];
+            const pct = digit * 10;
+            const hex = '#' + threeColor.getHexString().toUpperCase();
+
+            document.getElementById('hud-big-digit').textContent = digit;
+            document.getElementById('hud-skeleton').textContent = info.skel.toUpperCase();
+            document.getElementById('hud-title').textContent = `${digit} · ${info.title}`;
+            document.getElementById('hud-green-pct').textContent = `${pct}% Verde`;
+            document.getElementById('hud-family').textContent = `Base 5×2 · ${info.fam}`;
+            document.getElementById('hud-green-bar').style.width = `${pct}%`;
+            document.getElementById('hud-digit-box').style.background = `linear-gradient(135deg, #ecfdf5 0%, ${hex} 100%)`;
+
+            document.getElementById('stat-skel').textContent = info.skel;
+            document.getElementById('stat-desc').textContent = info.desc;
+            document.getElementById('stl-label').textContent = `Descargar .STL (Cifra ${digit})`;
+        }
+
+        function updateHUDAll() {
+            document.getElementById('hud-big-digit').textContent = '5×2';
+            document.getElementById('hud-skeleton').textContent = 'MATRIZ';
+            document.getElementById('hud-title').textContent = 'Colección 1–10 · Palo vs. L Orgánica';
+            document.getElementById('hud-green-pct').textContent = '10% → 100%';
+            document.getElementById('hud-family').textContent = 'Arriba: 1–5 · Abajo: 6–10';
+            document.getElementById('hud-green-bar').style.width = '100%';
+            document.getElementById('hud-digit-box').style.background = 'linear-gradient(135deg, #ecfdf5, #10b981)';
+            document.getElementById('stat-skel').textContent = 'Matriz 5×2 completa';
+            document.getElementById('stat-desc').textContent = 'Las 10 cifras flotando simultáneamente en ingravidez.';
+            document.getElementById('stl-label').textContent = 'Descargar .STL (Colección 1–10)';
+        }
+
+        /**
+         * ============================================================================
+         * 7. VOZ EN ESPAÑOL + EXPORTADOR .STL BINARIO + WEBXR
+         * ============================================================================
+         */
+        function speakText(text) {
+            const badge = document.getElementById('hud-badge');
+            badge.classList.remove('speaking-ring');
+            void badge.offsetWidth;
+            badge.classList.add('speaking-ring');
+
+            if (!voiceEnabled) return;
+            if ('speechSynthesis' in window) {
+                try {
+                    window.speechSynthesis.cancel();
+                    const utter = new SpeechSynthesisUtterance(text);
+                    utter.lang = 'es-ES';
+                    utter.rate = 1.02;
+                    const voices = window.speechSynthesis.getVoices();
+                    const esVoice = voices.find(v => v.lang.toLowerCase().includes('es'));
+                    if (esVoice) utter.voice = esVoice;
+                    window.speechSynthesis.speak(utter);
+                } catch (e) {}
+            }
+        }
+
+        function toggleLoop() {
+            isLooping = !isLooping;
+            const btn = document.getElementById('btn-loop');
+            const icon = document.getElementById('icon-loop');
+            const text = document.getElementById('text-loop');
+            if (isLooping) {
+                btn.classList.add('bg-emerald-500/40', 'border-emerald-300');
+                icon.textContent = '⏸';
+                text.textContent = 'Pausar';
+                let next = typeof activeSelection === 'number' ? activeSelection : 1;
+                renderSelection(next, true);
+                loopTimer = setInterval(() => {
+                    next = next >= 10 ? 1 : next + 1;
+                    renderSelection(next, true);
+                }, loopSpeedSec * 1000);
+            } else {
+                btn.classList.remove('bg-emerald-500/40', 'border-emerald-300');
+                icon.textContent = '🔁';
+                text.textContent = 'Bucle';
+                clearInterval(loopTimer);
+                loopTimer = null;
+            }
+        }
+
+        function exportBinarySTL() {
+            showToast("Generando archivo .STL binario...");
+            setTimeout(() => {
+                try {
+                    const triangles = [];
+                    const scaleFactor = scaleMM / 4.0;
+                    const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+                    const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), norm = new THREE.Vector3();
+
+                    stageGroup.updateMatrixWorld(true);
+                    stageGroup.traverse(obj => {
+                        if (!obj.isMesh || obj.material.wireframe) return;
+                        const geo = obj.geometry;
+                        const pos = geo.attributes.position;
+                        const index = geo.index;
+                        const mat = obj.matrixWorld;
+
+                        const pushFace = (i1, i2, i3) => {
+                            vA.fromBufferAttribute(pos, i1).applyMatrix4(mat).multiplyScalar(scaleFactor);
+                            vB.fromBufferAttribute(pos, i2).applyMatrix4(mat).multiplyScalar(scaleFactor);
+                            vC.fromBufferAttribute(pos, i3).applyMatrix4(mat).multiplyScalar(scaleFactor);
+                            e1.subVectors(vB, vA);
+                            e2.subVectors(vC, vA);
+                            norm.crossVectors(e1, e2).normalize();
+                            triangles.push([norm.x, norm.y, norm.z, vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z]);
+                        };
+
+                        if (index) {
+                            for (let i = 0; i < index.count; i += 3) {
+                                pushFace(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+                            }
+                        } else {
+                            for (let i = 0; i < pos.count; i += 3) {
+                                pushFace(i, i + 1, i + 2);
+                            }
+                        }
+                    });
+
+                    const buffer = new ArrayBuffer(84 + triangles.length * 50);
+                    const view = new DataView(buffer);
+                    const header = `Codigo Espacial 5x2 ${activeSelection === 'all' ? '1-10' : activeSelection}`;
+                    for (let i = 0; i < header.length; i++) view.setUint8(i, header.charCodeAt(i));
+                    view.setUint32(80, triangles.length, true);
+
+                    let offset = 84;
+                    for (let i = 0; i < triangles.length; i++) {
+                        const t = triangles[i];
+                        for (let k = 0; k < 12; k++) {
+                            view.setFloat32(offset, t[k], true);
+                            offset += 4;
+                        }
+                        view.setUint16(offset, 0, true);
+                        offset += 2;
+                    }
+
+                    const blob = new Blob([buffer], { type: 'application/octet-stream' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `codigo_espacial_${activeSelection === 'all' ? 'coleccion_1_10' : activeSelection}_${scaleMM}mm.stl`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    showToast(`✅ STL descargado (${triangles.length.toLocaleString()} triángulos).`);
+                } catch (err) {
+                    console.error(err);
+                    showToast("❌ Error al exportar STL.");
+                }
+            }, 50);
+        }
+
+        async function enterVRorFullscreen() {
+            if (navigator.xr) {
+                try {
+                    const ok = await navigator.xr.isSessionSupported('immersive-vr');
+                    if (ok) {
+                        renderer.xr.enabled = true;
+                        const session = await navigator.xr.requestSession('immersive-vr', {
+                            optionalFeatures: ['local-floor', 'bounded-floor']
+                        });
+                        renderer.xr.setSession(session);
+                        showToast("🥽 Sesión WebXR VR iniciada.");
+                        return;
+                    }
+                } catch (e) {}
+            }
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+                showToast("🖥️ Pantalla Completa activada.");
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => toast.classList.add('hidden'), 3400);
+        }
+
+        /**
+         * ============================================================================
+         * 8. INICIALIZACIÓN Y BUCLE DE FLOTACIÓN INGRÁVIDA
+         * ============================================================================
+         */
+        function init() {
+            cellularTexture = createVoronoiCellularTexture(256, 24);
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x030c0b, 0.022);
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
+            camera.position.set(0, 0.6, 10.2);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.25;
+            renderer.localClippingEnabled = true;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // Plano de corte transversal para mostrar el interior hueco
+            clippingPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0.0);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.minPolarAngle = 0;
+            controls.maxPolarAngle = Math.PI; // Rotación libre 360° sin suelo
+            controls.minDistance = 2.8;
+            controls.maxDistance = 30.0;
+
+            // Iluminación envolvente
+            scene.add(new THREE.AmbientLight(0xecfdf5, 0.95));
+            const topLight = new THREE.DirectionalLight(0xffffff, 1.45);
+            topLight.position.set(7, 12, 10);
+            scene.add(topLight);
+            const rimLight = new THREE.PointLight(0x34d399, 1.8, 45);
+            rimLight.position.set(-7, -4, 8);
+            scene.add(rimLight);
+            const backLight = new THREE.PointLight(0xa7f3d0, 1.3, 45);
+            backLight.position.set(6, 5, -10);
+            scene.add(backLight);
+
+            stageGroup = new THREE.Group();
+            scene.add(stageGroup);
+
+            // Partículas ambientales acuáticas/espaciales
+            const pGeo = new THREE.BufferGeometry();
+            const pPos = new Float32Array(130 * 3);
+            for (let i = 0; i < pPos.length; i++) pPos[i] = (Math.random() - 0.5) * 28;
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+            ambientParticles = new THREE.Points(pGeo, new THREE.PointsMaterial({
+                color: 0x6ee7b7, size: 0.075, transparent: true, opacity: 0.35
+            }));
+            scene.add(ambientParticles);
+
+            // Botones 1-10
+            const dockNums = document.getElementById('dock-numbers');
+            for (let i = 1; i <= 10; i++) {
+                const btn = document.createElement('button');
+                btn.id = `dock-btn-${i}`;
+                btn.textContent = i;
+                btn.className = 'dock-num py-2 sm:py-2.5 px-1.5 sm:px-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-emerald-900/70 text-xs sm:text-sm font-bold mono text-emerald-100';
+                btn.addEventListener('click', () => {
+                    if (isLooping) toggleLoop();
+                    renderSelection(i, true);
+                });
+                dockNums.appendChild(btn);
+            }
+
+            document.getElementById('dock-btn-all').addEventListener('click', () => {
+                if (isLooping) toggleLoop();
+                renderSelection('all', true);
+            });
+
+            // Drawer
+            const drawer = document.getElementById('settings-drawer');
+            document.getElementById('btn-toggle-drawer').addEventListener('click', () => {
+                drawer.classList.toggle('drawer-closed');
+                drawer.classList.toggle('drawer-open');
+            });
+            document.getElementById('btn-close-drawer').addEventListener('click', () => {
+                drawer.classList.add('drawer-closed');
+                drawer.classList.remove('drawer-open');
+            });
+
+            document.getElementById('btn-vr-fs').addEventListener('click', enterVRorFullscreen);
+            document.getElementById('btn-loop').addEventListener('click', toggleLoop);
+            document.getElementById('btn-voice').addEventListener('click', () => {
+                voiceEnabled = !voiceEnabled;
+                document.getElementById('icon-voice').textContent = voiceEnabled ? '🔊' : '🔇';
+                document.getElementById('text-voice').textContent = voiceEnabled ? 'Voz' : 'Mudo';
+            });
+
+            document.getElementById('btn-cutaway').addEventListener('click', () => {
+                cutawayMode = !cutawayMode;
+                const b = document.getElementById('btn-cutaway');
+                b.classList.toggle('bg-emerald-500/30', cutawayMode);
+                b.classList.toggle('border-emerald-400', cutawayMode);
+                renderSelection(activeSelection, false);
+            });
+
+            document.getElementById('btn-float').addEventListener('click', () => {
+                floatEnabled = !floatEnabled;
+                const b = document.getElementById('btn-float');
+                b.classList.toggle('bg-emerald-500/30', floatEnabled);
+                b.classList.toggle('border-emerald-400', floatEnabled);
+            });
+
+            document.getElementById('slider-scale').addEventListener('input', (e) => {
+                scaleMM = parseInt(e.target.value, 10);
+                document.getElementById('val-scale').textContent = `${scaleMM} mm`;
+                if (typeof activeSelection === 'number') {
+                    floatingItems[0]?.group.scale.setScalar(scaleMM / 62);
+                }
+            });
+
+            document.getElementById('slider-density').addEventListener('input', (e) => {
+                densityLevel = parseInt(e.target.value, 10);
+                const labels = { 1: 'Baja', 2: 'Media', 3: 'Alta' };
+                document.getElementById('val-density').textContent = labels[densityLevel];
+                renderSelection(activeSelection, false);
+            });
+
+            document.getElementById('slider-speed').addEventListener('input', (e) => {
+                loopSpeedSec = parseFloat(e.target.value);
+                document.getElementById('val-speed').textContent = `${loopSpeedSec.toFixed(1)} s`;
+                if (isLooping) { toggleLoop(); toggleLoop(); }
+            });
+
+            document.getElementById('toggle-particles').addEventListener('change', (e) => {
+                ambientParticles.visible = e.target.checked;
+            });
+
+            document.getElementById('btn-reset-view').addEventListener('click', () => {
+                camera.position.set(0, 0.4, activeSelection === 'all' ? 16.5 : 10.2);
+                controls.target.set(0, 0, 0);
+                controls.update();
+            });
+
+            document.getElementById('btn-export-stl').addEventListener('click', exportBinarySTL);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+            renderSelection(1, false);
+        }
+
+        function animate() {
+            const t = clock.getElapsedTime();
+            if (floatEnabled) {
+                for (let i = 0; i < floatingItems.length; i++) {
+                    const item = floatingItems[i];
+                    const p = item.phase;
+                    item.group.position.y = item.basePos.y + Math.sin(t * 1.1 + p) * 0.22;
+                    item.group.rotation.y += activeSelection === 'all' ? 0.004 : 0.0055;
+                    item.group.rotation.z = Math.sin(t * 0.7 + p) * 0.06;
+                }
+            }
+            if (ambientParticles.visible) {
+                ambientParticles.rotation.y = t * 0.015;
+            }
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            init();
+            renderer.setAnimationLoop(animate);
+        };
+    </script>
+</body>
+</html>
+```
