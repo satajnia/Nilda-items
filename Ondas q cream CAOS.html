@@ -1,0 +1,1181 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NILDA · Caos de Ondas y Vacío Cuántico</title>
+    <style>
+        /* =====================================================================
+           NILDA: Caos de Ondas y Vacío Cuántico — 100% Autónomo (Sin CDNs)
+           ===================================================================== */
+        :root {
+            --bg-space: #070b14;
+            --bg-glass: rgba(11, 17, 30, 0.78);
+            --border-glass: rgba(148, 163, 184, 0.22);
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --nilda-green: #10b981;
+            --nilda-orange: #f97316;
+            --nilda-blue: #3b82f6;
+            --nilda-cyan: #38bdf8;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-space);
+            color: var(--text-main);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            user-select: none;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+            touch-action: none;
+        }
+
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        .glass {
+            background: var(--bg-glass);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-glass);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+        }
+
+        /* -------------------- Cabecera Superior -------------------- */
+        .top-header {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            z-index: 20;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .title-pill {
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 14px;
+            border-radius: 999px;
+            max-width: 100%;
+        }
+
+        .dots {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+        }
+
+        .dot-green  { background: var(--nilda-green);  box-shadow: 0 0 8px var(--nilda-green); }
+        .dot-orange { background: var(--nilda-orange); box-shadow: 0 0 8px var(--nilda-orange); }
+        .dot-blue   { background: var(--nilda-blue);   box-shadow: 0 0 8px var(--nilda-blue); }
+
+        .title-text {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .title-text h1 {
+            margin: 0;
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .title-text span {
+            font-size: 10.5px;
+            font-weight: 600;
+            color: #93c5fd;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .mode-status {
+            pointer-events: auto;
+            padding: 7px 13px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            background: rgba(14, 165, 233, 0.14);
+            color: #e0f2fe;
+            white-space: nowrap;
+        }
+
+        /* -------------------- Zoom lateral -------------------- */
+        .zoom-controls {
+            position: fixed;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .zoom-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            color: var(--text-main);
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.12s ease, border-color 0.18s ease;
+        }
+
+        .zoom-btn:hover {
+            border-color: rgba(96, 165, 250, 0.75);
+        }
+
+        .zoom-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* -------------------- Barra Inferior de Control -------------------- */
+        .bottom-bar {
+            position: fixed;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 24px);
+            max-width: 720px;
+            z-index: 20;
+            border-radius: 22px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .modes-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .mode-btn {
+            padding: 10px 12px;
+            border-radius: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            background: rgba(15, 23, 42, 0.82);
+            color: #cbd5e1;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.18s ease;
+        }
+
+        .mode-btn:active {
+            transform: scale(0.97);
+        }
+
+        .mode-btn.active-chaos {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(249, 115, 22, 0.28));
+            border-color: rgba(52, 211, 153, 0.85);
+            color: #f0fdf4;
+            box-shadow: 0 0 18px rgba(16, 185, 129, 0.32);
+        }
+
+        .mode-btn.active-atom {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.38), rgba(14, 165, 233, 0.28));
+            border-color: rgba(96, 165, 250, 0.9);
+            color: #eff6ff;
+            box-shadow: 0 0 18px rgba(59, 130, 246, 0.42);
+        }
+
+        .controls-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .action-btn {
+            padding: 8px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            background: rgba(30, 41, 59, 0.85);
+            color: #f8fafc;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+            flex-shrink: 0;
+        }
+
+        .action-btn:hover {
+            border-color: rgba(96, 165, 250, 0.65);
+            background: rgba(51, 65, 85, 0.9);
+        }
+
+        .action-btn:active {
+            transform: scale(0.95);
+        }
+
+        .action-btn.primary {
+            background: var(--nilda-blue);
+            border-color: #60a5fa;
+            color: #05080f;
+            font-weight: 800;
+            box-shadow: 0 0 14px rgba(59, 130, 246, 0.45);
+        }
+
+        .action-btn.primary:hover {
+            background: #60a5fa;
+        }
+
+        .slider-box {
+            flex: 1;
+            min-width: 150px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .slider-label {
+            font-size: 10.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #cbd5e1;
+            white-space: nowrap;
+        }
+
+        input[type="range"].nilda-range {
+            -webkit-appearance: none;
+            appearance: none;
+            flex: 1;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(51, 65, 85, 0.95);
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"].nilda-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2.5px solid var(--nilda-blue);
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.85);
+            cursor: pointer;
+        }
+
+        input[type="range"].nilda-range::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2.5px solid var(--nilda-blue);
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.85);
+            cursor: pointer;
+        }
+
+        .slider-value {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #93c5fd;
+            min-width: 28px;
+            text-align: right;
+        }
+
+        /* -------------------- Modal de Explicación TXT -------------------- */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: rgba(4, 7, 15, 0.8);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 580px;
+            max-height: 82vh;
+            border-radius: 22px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .modal-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+            padding-bottom: 10px;
+        }
+
+        .modal-head h2 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 800;
+        }
+
+        .modal-content {
+            overflow-y: auto;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.65;
+            white-space: pre-wrap;
+            color: #e2e8f0;
+            background: rgba(5, 9, 18, 0.82);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-radius: 14px;
+            padding: 14px;
+            user-select: text;
+        }
+
+        .modal-foot {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        /* Toast de copiado */
+        .toast {
+            position: fixed;
+            top: 68px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 60;
+            padding: 8px 16px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #ecfdf5;
+            background: rgba(16, 185, 129, 0.92);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+        }
+
+        @media (max-width: 520px) {
+            .title-text h1 { font-size: 12px; }
+            .title-text span { font-size: 9.5px; }
+            .mode-status { font-size: 9.5px; padding: 5px 10px; }
+            .mode-btn { font-size: 11px; padding: 9px 8px; }
+            .bottom-bar { padding: 10px 12px; gap: 8px; }
+            .zoom-controls { right: 8px; }
+            .zoom-btn { width: 34px; height: 34px; font-size: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Lienzo 3D al 100% -->
+    <canvas id="scene-canvas"></canvas>
+
+    <!-- Cabecera Compacta -->
+    <header class="top-header">
+        <div class="title-pill glass">
+            <div class="dots" aria-hidden="true">
+                <span class="dot dot-green" title="Verde: onda eléctrica / positiva"></span>
+                <span class="dot dot-orange" title="Naranja: onda magnética / negativa"></span>
+                <span class="dot dot-blue" title="Azul: propagación, nodos y núcleo cuántico"></span>
+            </div>
+            <div class="title-text">
+                <h1>NILDA · Caos de Ondas y Vacío Cuántico</h1>
+                <span id="mode-subtitle">Modo activo: Ausencia del vacío (superposición en 3D)</span>
+            </div>
+        </div>
+
+        <div id="mode-badge" class="mode-status">
+            CAOS DE ONDAS
+        </div>
+    </header>
+
+    <!-- Controles laterales de Zoom -->
+    <div class="zoom-controls">
+        <button id="btn-zoom-in" type="button" class="zoom-btn glass" aria-label="Acercar">+</button>
+        <button id="btn-zoom-out" type="button" class="zoom-btn glass" aria-label="Alejar">−</button>
+        <button id="btn-reset" type="button" class="zoom-btn glass" title="Centrar vista" aria-label="Centrar vista">⌖</button>
+    </div>
+
+    <!-- Barra Inferior de Control -->
+    <section class="bottom-bar glass" aria-label="Controles de simulación">
+        <!-- Botones principales de modo -->
+        <div class="modes-row">
+            <button id="btn-mode-chaos" type="button" class="mode-btn active-chaos">
+                <span>🌊</span>
+                <span>CAOS DE ONDAS</span>
+            </button>
+            <button id="btn-mode-atom" type="button" class="mode-btn">
+                <span>⚛️</span>
+                <span>ÁTOMO / RESONANCIA</span>
+            </button>
+        </div>
+
+        <!-- Reproducción, Deslizador (Frecuencia / Armónico) y Explicación TXT -->
+        <div class="controls-row">
+            <button id="btn-play" type="button" class="action-btn primary">
+                <span id="play-icon">⏸</span>
+                <span id="play-label">Pausa</span>
+            </button>
+
+            <div class="slider-box">
+                <label id="slider-label" for="main-slider" class="slider-label">Frecuencia</label>
+                <input id="main-slider" type="range" min="0.5" max="2.2" step="0.1" value="1.1" class="nilda-range">
+                <span id="slider-value" class="slider-value">1.1</span>
+            </div>
+
+            <button id="btn-txt" type="button" class="action-btn">
+                <span>📄</span>
+                <span>Explicación TXT</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- Modal Explicación TXT (Sin fórmulas matemáticas) -->
+    <div id="txt-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-card glass">
+            <div class="modal-head">
+                <h2 id="modal-title">Explicación TXT · Caos de Ondas y Átomo Cuántico</h2>
+                <button id="btn-modal-x" type="button" class="action-btn" style="padding:4px 10px;" aria-label="Cerrar">×</button>
+            </div>
+            <div id="modal-text" class="modal-content"></div>
+            <div class="modal-foot">
+                <button id="btn-copy" type="button" class="action-btn">Copiar texto</button>
+                <button id="btn-close-modal" type="button" class="action-btn primary">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Aviso temporal de copiado -->
+    <div id="toast" class="toast">Texto copiado al portapapeles</div>
+
+    <script>
+        /**
+         * =====================================================================
+         * NILDA · Caos de Ondas y Vacío Cuántico (Motor 3D en Canvas 2D)
+         * =====================================================================
+         * - 0 dependencias externas (corre rápido y limpio en móvil y PC).
+         * - Colores NILDA:
+         *     Verde (#10b981): estado eléctrico / positivo
+         *     Naranja (#f97316): estado magnético / negativo
+         *     Azul (#3b82f6): eje de propagación, nodos resonantes y núcleo
+         */
+
+        const EXPLANATION_TXT =
+`NILDA · EL CAOS DE LAS ONDAS, LA AUSENCIA DEL VACÍO Y EL ÁTOMO CUÁNTICO
+(Explicación intuitiva en texto plano, sin fórmulas matemáticas)
+
+1. LA AUSENCIA DEL VACÍO
+   Lo que normalmente imaginamos como "espacio vacío" no está vacío en absoluto.
+   En cada punto del universo se cruzan constantemente ondas de radio, luz, calor,
+   campos eléctricos y magnéticos que llegan desde todas direcciones.
+
+2. CAOS DE ONDAS Y SUPERPOSICIÓN
+   En el modo "CAOS DE ONDAS" ves 6 emisores alrededor del perímetro lanzando
+   frentes de onda verdes, naranjas y azules con distintos ritmos.
+   - Cuando dos o más ondas coinciden empujando juntas (interferencia constructiva),
+     el nodo se enciende con fuerza y crece.
+   - Cuando llegan al revés y se compensan (interferencia destructiva),
+     el nodo se atenúa y casi desaparece.
+   Aun así, las ondas se atraviesan sin destruirse para siempre: el aparente
+   "vacío" es en realidad un océano hirviendo de energía en movimiento.
+
+3. DEL CAOS AL ÁTOMO (RESONANCIA)
+   En el modo "ÁTOMO / RESONANCIA" ves cómo nace la materia estable dentro de ese
+   mismo océano de ondas. Un electrón no es solo una bolita girando en círculo:
+   es una onda que rodea al núcleo azul central.
+   - Si la onda no encaja con su propio ritmo, se cancela consigo misma.
+   - Si sintonizas un "Armónico" (1, 2 o 3), la onda se acopla en fase y crea
+     capas y nodos octaédricos completamente estables: una onda estacionaria.
+
+4. QUÉ SON LOS ARMÓNICOS (1, 2, 3)
+   - Armónico 1: vibración fundamental, un solo pulso limpio envolviendo al núcleo.
+   - Armónico 2: aparecen zonas separadas (lóbulos y anillos) donde la energía se
+     reparte con simetría perfecta.
+   - Armónico 3: una red resonante más rica con múltiples nodos luminosos en equilibrio.
+
+Así es como el caos de ondas invisibles y la estabilidad del átomo cuántico
+forman parte de la misma música tridimensional.`;
+
+        // -------------------- Referencias DOM --------------------
+        const canvas = document.getElementById('scene-canvas');
+        const ctx = canvas.getContext('2d');
+        const modeSubtitle = document.getElementById('mode-subtitle');
+        const modeBadge = document.getElementById('mode-badge');
+        const btnModeChaos = document.getElementById('btn-mode-chaos');
+        const btnModeAtom = document.getElementById('btn-mode-atom');
+        const btnPlay = document.getElementById('btn-play');
+        const playIcon = document.getElementById('play-icon');
+        const playLabel = document.getElementById('play-label');
+        const sliderLabel = document.getElementById('slider-label');
+        const mainSlider = document.getElementById('main-slider');
+        const sliderValue = document.getElementById('slider-value');
+        const txtModal = document.getElementById('txt-modal');
+        const modalText = document.getElementById('modal-text');
+        const toast = document.getElementById('toast');
+
+        modalText.textContent = EXPLANATION_TXT;
+
+        // -------------------- Estado Global --------------------
+        const state = {
+            mode: 'chaos',      // 'chaos' | 'atom'
+            playing: true,
+            frequency: 1.1,     // usado en modo 'chaos'
+            harmonic: 1,        // 1, 2, 3 usado en modo 'atom'
+            time: 0,
+            rotX: 0.36,
+            rotY: -0.52,
+            targetRotX: 0.36,
+            targetRotY: -0.52,
+            zoom: 1.0,
+            targetZoom: 1.0,
+            isDragging: false,
+            lastX: 0,
+            lastY: 0,
+            lastPinch: null
+        };
+
+        let viewW = 800;
+        let viewH = 600;
+        let dpr = 1;
+        let lastTs = 0;
+
+        // -------------------- Datos de Modo 1: Caos de Ondas --------------------
+        // Retícula volumétrica central 6x6x6 que representa el "espacio vacío"
+        const latticeNodes = [];
+        const GRID_N = 6;
+        const GRID_SPAN = 4.6;
+        for (let ix = 0; ix < GRID_N; ix++) {
+            for (let iy = 0; iy < GRID_N; iy++) {
+                for (let iz = 0; iz < GRID_N; iz++) {
+                    const x = ((ix / (GRID_N - 1)) - 0.5) * GRID_SPAN;
+                    const y = ((iy / (GRID_N - 1)) - 0.5) * GRID_SPAN;
+                    const z = ((iz / (GRID_N - 1)) - 0.5) * GRID_SPAN;
+                    latticeNodes.push({ x, y, z });
+                }
+            }
+        }
+
+        // 6 emisores sutiles en el perímetro 3D (colores NILDA)
+        const emitters = [
+            { x:  4.5, y:  0.8, z:  1.2, freq: 1.15, speed: 2.3, color: '#10b981', rgb: [16, 185, 129], phase: 0.0 },
+            { x: -4.5, y: -0.6, z: -1.1, freq: 1.45, speed: 2.0, color: '#f97316', rgb: [249, 115, 22], phase: 1.4 },
+            { x:  0.9, y:  4.3, z: -0.9, freq: 1.00, speed: 2.5, color: '#3b82f6', rgb: [59, 130, 246], phase: 2.5 },
+            { x: -0.8, y: -4.3, z:  1.0, freq: 1.35, speed: 2.2, color: '#10b981', rgb: [16, 185, 129], phase: 3.8 },
+            { x:  1.2, y: -0.9, z:  4.5, freq: 1.25, speed: 2.4, color: '#f97316', rgb: [249, 115, 22], phase: 4.9 },
+            { x: -1.2, y:  0.7, z: -4.5, freq: 1.55, speed: 1.9, color: '#3b82f6', rgb: [59, 130, 246], phase: 0.7 }
+        ];
+
+        // -------------------- Geometría del Octaedro --------------------
+        const OCTA_VERTS = [
+            { x:  0, y:  1, z:  0 },
+            { x:  0, y: -1, z:  0 },
+            { x:  1, y:  0, z:  0 },
+            { x: -1, y:  0, z:  0 },
+            { x:  0, y:  0, z:  1 },
+            { x:  0, y:  0, z: -1 }
+        ];
+        const OCTA_EDGES = [
+            [0, 2], [0, 3], [0, 4], [0, 5],
+            [1, 2], [1, 3], [1, 4], [1, 5],
+            [2, 4], [4, 3], [3, 5], [5, 2]
+        ];
+
+        // Partículas orbitales en esfera de Fibonacci para el modo Átomo
+        const orbitalPoints = [];
+        const ORB_COUNT = 220;
+        const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+        for (let i = 0; i < ORB_COUNT; i++) {
+            const y = 1 - (i / (ORB_COUNT - 1)) * 2;
+            const r = Math.sqrt(Math.max(0, 1 - y * y));
+            const theta = GOLDEN * i;
+            orbitalPoints.push({
+                nx: Math.cos(theta) * r,
+                ny: y,
+                nz: Math.sin(theta) * r,
+                theta,
+                phi: Math.acos(Math.max(-1, Math.min(1, y))),
+                layer: i % 3
+            });
+        }
+
+        // -------------------- Proyección 3D --------------------
+        function project(p) {
+            const cy = Math.cos(state.rotY);
+            const sy = Math.sin(state.rotY);
+            const x1 = p.x * cy - p.z * sy;
+            const z1 = p.x * sy + p.z * cy;
+
+            const cx = Math.cos(state.rotX);
+            const sx = Math.sin(state.rotX);
+            const y2 = p.y * cx - z1 * sx;
+            const z2 = p.y * sx + z1 * cx;
+
+            const camDist = (state.mode === 'chaos' ? 11.4 : 8.6) / state.zoom;
+            const depth = camDist + z2;
+            const fov = Math.min(viewW, viewH) * 0.96;
+            const scale = depth > 0.3 ? fov / depth : fov / 0.3;
+
+            return {
+                x: viewW * 0.5 + x1 * scale,
+                y: viewH * 0.47 - y2 * scale,
+                z: z2,
+                scale
+            };
+        }
+
+        function resizeCanvas() {
+            viewW = window.innerWidth || 360;
+            viewH = window.innerHeight || 640;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(viewW * dpr);
+            canvas.height = Math.round(viewH * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        // Dibuja un octaedro wireframe en 3D
+        function drawWireOctahedron(center, radius, color, alpha, lineWidth, rotAngle = 0) {
+            if (alpha <= 0.015 || radius <= 0.05) return;
+            const c = Math.cos(rotAngle);
+            const s = Math.sin(rotAngle);
+            const pts = OCTA_VERTS.map(v => {
+                const rx = v.x * c - v.z * s;
+                const rz = v.x * s + v.z * c;
+                return project({
+                    x: center.x + rx * radius,
+                    y: center.y + v.y * radius,
+                    z: center.z + rz * radius
+                });
+            });
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.globalAlpha = alpha;
+            ctx.lineWidth = lineWidth;
+            ctx.beginPath();
+            for (let i = 0; i < OCTA_EDGES.length; i++) {
+                const [a, b] = OCTA_EDGES[i];
+                ctx.moveTo(pts[a].x, pts[a].y);
+                ctx.lineTo(pts[b].x, pts[b].y);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // -------------------- Render Modo 1: Caos de Ondas --------------------
+        function renderChaosMode(t) {
+            const freqMult = state.frequency;
+
+            // 1) Frentes de onda octaédricos concéntricos saliendo de los 6 emisores
+            for (let e = 0; e < emitters.length; e++) {
+                const em = emitters[e];
+                const waveMax = 7.4;
+                const shells = 3;
+                for (let s = 0; s < shells; s++) {
+                    const prog = ((t * 0.24 * em.speed * freqMult) + (s / shells)) % 1;
+                    const rad = 0.25 + prog * waveMax;
+                    const alpha = Math.pow(1 - prog, 1.55) * 0.28;
+                    drawWireOctahedron(em, rad, em.color, alpha, 1.15, t * 0.15 + e);
+                }
+            }
+
+            // 2) Evaluar superposición e interferencia real en cada nodo de la retícula
+            const drawList = [];
+            for (let i = 0; i < latticeNodes.length; i++) {
+                const n = latticeNodes[i];
+                let sumWave = 0;
+                let rAcc = 0, gAcc = 0, bAcc = 0, weightSum = 0.001;
+
+                for (let e = 0; e < emitters.length; e++) {
+                    const em = emitters[e];
+                    const dist = Math.hypot(n.x - em.x, n.y - em.y, n.z - em.z);
+                    const k = em.freq * freqMult * 1.45;
+                    const w = Math.sin(k * dist - t * em.speed * 1.65 * freqMult + em.phase);
+                    const atten = 1 / (1 + dist * 0.18);
+                    const val = w * atten;
+                    sumWave += val;
+
+                    const posW = Math.max(0, val);
+                    rAcc += em.rgb[0] * posW;
+                    gAcc += em.rgb[1] * posW;
+                    bAcc += em.rgb[2] * posW;
+                    weightSum += posW;
+                }
+
+                // Energía de interferencia (constructiva alta vs destructiva baja)
+                const amp = Math.min(1.0, Math.abs(sumWave) / 2.25);
+                const isConstructive = amp > 0.56;
+
+                // Desplazamiento sutil para dar sensación viva de "océano"
+                const p = project({
+                    x: n.x,
+                    y: n.y + sumWave * 0.045,
+                    z: n.z
+                });
+
+                drawList.push({
+                    x: p.x,
+                    y: p.y,
+                    z: p.z,
+                    scale: p.scale,
+                    amp,
+                    isConstructive,
+                    r: Math.round(rAcc / weightSum),
+                    g: Math.round(gAcc / weightSum),
+                    b: Math.round(bAcc / weightSum)
+                });
+            }
+
+            // Orden de pintor (lejos -> cerca)
+            drawList.sort((a, b) => b.z - a.z);
+
+            for (let i = 0; i < drawList.length; i++) {
+                const d = drawList[i];
+                const radius = (1.35 + d.amp * 4.8) * (d.scale / 68);
+                const alpha = 0.08 + Math.pow(d.amp, 1.35) * 0.88;
+
+                if (d.isConstructive) {
+                    // Halo luminoso en nodos con interferencia constructiva
+                    const haloR = radius * 2.9;
+                    const grad = ctx.createRadialGradient(d.x, d.y, radius * 0.1, d.x, d.y, haloR);
+                    grad.addColorStop(0, `rgba(224, 242, 254, ${Math.min(0.85, alpha)})`);
+                    grad.addColorStop(0.42, `rgba(${d.r}, ${d.g}, ${d.b}, ${alpha * 0.55})`);
+                    grad.addColorStop(1, `rgba(${d.r}, ${d.g}, ${d.b}, 0)`);
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(d.x, d.y, haloR, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.fillStyle = d.isConstructive
+                    ? `rgba(224, 242, 254, ${Math.min(1, alpha + 0.12)})`
+                    : `rgba(${Math.max(45, d.r)}, ${Math.max(65, d.g)}, ${Math.max(95, d.b)}, ${alpha})`;
+                ctx.beginPath();
+                ctx.arc(d.x, d.y, Math.max(1.0, radius), 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 3) Dibujar los 6 emisores perimetrales como pequeños puntos sutiles
+            for (let e = 0; e < emitters.length; e++) {
+                const em = emitters[e];
+                const p = project(em);
+                const pulse = 1 + Math.sin(t * 4.2 + em.phase) * 0.2;
+                const r = 4.2 * pulse;
+                const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, r * 3.2);
+                g.addColorStop(0, em.color);
+                g.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = g;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, r * 3.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, r * 0.6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // -------------------- Render Modo 2: Átomo / Resonancia --------------------
+        function renderAtomMode(t) {
+            const h = state.harmonic; // 1, 2, 3
+            const center = { x: 0, y: 0, z: 0 };
+
+            // 1) Ondas ambientales suaves del vacío convergiendo en resonancia
+            const envCount = 4;
+            for (let i = 0; i < envCount; i++) {
+                const prog = ((t * 0.26) + (i / envCount)) % 1;
+                const rad = 5.6 - prog * 3.8;
+                const alpha = Math.sin(prog * Math.PI) * 0.16;
+                drawWireOctahedron(
+                    center,
+                    rad,
+                    i % 2 === 0 ? '#10b981' : '#f97316',
+                    alpha,
+                    1.0,
+                    t * 0.18 + i * 0.6
+                );
+            }
+
+            // 2) Capas octaédricas estacionarias según el armónico sintonizado (1, 2, 3)
+            for (let shell = 1; shell <= h; shell++) {
+                const baseR = 1.15 + shell * 0.92;
+                const breath = 1 + Math.sin(t * (2.1 + h * 0.5) - shell * 1.1) * 0.05;
+                const color = shell === 1 ? '#3b82f6' : (shell === 2 ? '#10b981' : '#f97316');
+                drawWireOctahedron(center, baseR * breath, color, 0.52, 1.5, t * (0.28 / shell));
+                drawWireOctahedron(center, baseR * breath * 0.96, '#e0f2fe', 0.14, 0.85, -t * 0.22 + Math.PI / 4);
+            }
+
+            // 3) Nube cuántica / onda estacionaria de nodos orbitales
+            const pts = [];
+            for (let i = 0; i < orbitalPoints.length; i++) {
+                const op = orbitalPoints[i];
+                let rad = 2.0;
+                let lobeAmp = 0;
+
+                if (h === 1) {
+                    // Armónico 1: esfera/octaedro fundamental limpio y pulsante
+                    rad = 1.85 + Math.sin(op.phi * 2 + t * 2.4) * 0.14;
+                    lobeAmp = 0.72 + Math.sin(t * 2.8 + op.theta) * 0.22;
+                } else if (h === 2) {
+                    // Armónico 2: lóbulos bipolares (eje Y) + anillo ecuatorial
+                    const axial = Math.abs(Math.cos(op.phi));
+                    const eq = Math.abs(Math.sin(op.phi));
+                    const wave = Math.sin(t * 3.0 + op.theta * 2) * 0.14;
+                    rad = 1.35 + axial * 1.65 + (eq > 0.85 ? 0.55 : 0) + wave;
+                    lobeAmp = Math.max(axial, eq * 0.65);
+                } else {
+                    // Armónico 3: flor/red resonante 3D de múltiples nodos estables
+                    const pattern = Math.abs(Math.sin(op.phi * 3)) * 0.75 + Math.abs(Math.cos(op.theta * 3)) * 0.45;
+                    const wave = Math.sin(t * 3.6 + op.theta * 3 - op.phi * 2) * 0.16;
+                    rad = 1.2 + pattern * 1.85 + wave;
+                    lobeAmp = Math.min(1, pattern);
+                }
+
+                // Rotación suave del orbital
+                const spin = t * (0.28 + h * 0.06) + op.layer * 0.0;
+                const cs = Math.cos(spin);
+                const sn = Math.sin(spin);
+                const wx = (op.nx * cs - op.nz * sn) * rad;
+                const wy = op.ny * rad;
+                const wz = (op.nx * sn + op.nz * cs) * rad;
+
+                const p = project({ x: wx, y: wy, z: wz });
+                pts.push({ p, lobeAmp, ny: op.ny, layer: op.layer });
+            }
+
+            pts.sort((a, b) => b.p.z - a.p.z);
+
+            for (let i = 0; i < pts.length; i++) {
+                const it = pts[i];
+                const isGreen = it.ny >= 0;
+                const col = it.layer === 2 ? '#3b82f6' : (isGreen ? '#10b981' : '#f97316');
+                const size = (1.5 + it.lobeAmp * 3.1) * (it.p.scale / 72);
+                const alpha = 0.22 + it.lobeAmp * 0.72;
+
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = col;
+                ctx.beginPath();
+                ctx.arc(it.p.x, it.p.y, Math.max(1.2, size), 0, Math.PI * 2);
+                ctx.fill();
+
+                if (it.lobeAmp > 0.72) {
+                    ctx.globalAlpha = alpha * 0.55;
+                    ctx.fillStyle = '#e0f2fe';
+                    ctx.beginPath();
+                    ctx.arc(it.p.x, it.p.y, Math.max(0.8, size * 0.52), 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // 4) Ejes perpendiculares NILDA atravesando el átomo
+            const axisLen = 2.9 + h * 0.45;
+            const axes = [
+                { a: { x: 0, y: -axisLen, z: 0 }, b: { x: 0, y: axisLen, z: 0 }, c: 'rgba(16, 185, 129, 0.35)' },
+                { a: { x: -axisLen, y: 0, z: 0 }, b: { x: axisLen, y: 0, z: 0 }, c: 'rgba(249, 115, 22, 0.35)' },
+                { a: { x: 0, y: 0, z: -axisLen }, b: { x: 0, y: 0, z: axisLen }, c: 'rgba(59, 130, 246, 0.42)' }
+            ];
+            ctx.lineWidth = 1.4;
+            axes.forEach(ax => {
+                const p1 = project(ax.a);
+                const p2 = project(ax.b);
+                ctx.strokeStyle = ax.c;
+                ctx.beginPath();
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.stroke();
+            });
+
+            // 5) Núcleo cuántico azul pulsante en el centro
+            const cp = project(center);
+            const corePulse = 1 + Math.sin(t * 4.0) * 0.14;
+            const coreR = Math.max(10, 0.46 * cp.scale * corePulse);
+
+            const halo = ctx.createRadialGradient(cp.x, cp.y, coreR * 0.15, cp.x, cp.y, coreR * 3.1);
+            halo.addColorStop(0, 'rgba(224, 242, 254, 0.92)');
+            halo.addColorStop(0.35, 'rgba(59, 130, 246, 0.65)');
+            halo.addColorStop(0.7, 'rgba(29, 78, 216, 0.18)');
+            halo.addColorStop(1, 'rgba(29, 78, 216, 0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(cp.x, cp.y, coreR * 3.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            const sphereG = ctx.createRadialGradient(cp.x - coreR * 0.3, cp.y - coreR * 0.3, coreR * 0.1, cp.x, cp.y, coreR);
+            sphereG.addColorStop(0, '#f0f9ff');
+            sphereG.addColorStop(0.45, '#3b82f6');
+            sphereG.addColorStop(1, '#1e3a8a');
+            ctx.fillStyle = sphereG;
+            ctx.beginPath();
+            ctx.arc(cp.x, cp.y, coreR, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // -------------------- Bucle Principal --------------------
+        function render(ts) {
+            requestAnimationFrame(render);
+            const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+            lastTs = ts;
+
+            if (state.playing) {
+                state.time += dt;
+                if (!state.isDragging) {
+                    state.targetRotY += dt * 0.075;
+                }
+            }
+
+            state.rotX += (state.targetRotX - state.rotX) * 0.1;
+            state.rotY += (state.targetRotY - state.rotY) * 0.1;
+            state.zoom += (state.targetZoom - state.zoom) * 0.1;
+
+            // Fondo espacio profundo #070b14
+            ctx.fillStyle = '#070b14';
+            ctx.fillRect(0, 0, viewW, viewH);
+
+            // Nebulosa radial sutil
+            const bgG = ctx.createRadialGradient(viewW * 0.5, viewH * 0.47, 20, viewW * 0.5, viewH * 0.47, Math.max(viewW, viewH) * 0.58);
+            bgG.addColorStop(0, state.mode === 'atom' ? 'rgba(30, 58, 138, 0.28)' : 'rgba(15, 23, 42, 0.42)');
+            bgG.addColorStop(1, 'rgba(7, 11, 20, 0)');
+            ctx.fillStyle = bgG;
+            ctx.fillRect(0, 0, viewW, viewH);
+
+            if (state.mode === 'chaos') {
+                renderChaosMode(state.time);
+            } else {
+                renderAtomMode(state.time);
+            }
+        }
+
+        // -------------------- Gestión de Modos y UI --------------------
+        function setMode(mode) {
+            state.mode = mode;
+            const isChaos = mode === 'chaos';
+
+            btnModeChaos.classList.toggle('active-chaos', isChaos);
+            btnModeAtom.classList.toggle('active-atom', !isChaos);
+
+            modeBadge.textContent = isChaos ? 'CAOS DE ONDAS' : 'ÁTOMO / RESONANCIA';
+            modeSubtitle.textContent = isChaos
+                ? 'Modo activo: Ausencia del vacío (superposición en 3D)'
+                : 'Modo activo: Onda estacionaria cuántica en equilibrio';
+
+            if (isChaos) {
+                sliderLabel.textContent = 'Frecuencia';
+                mainSlider.min = '0.5';
+                mainSlider.max = '2.2';
+                mainSlider.step = '0.1';
+                mainSlider.value = String(state.frequency);
+                sliderValue.textContent = state.frequency.toFixed(1);
+            } else {
+                sliderLabel.textContent = 'Armónico';
+                mainSlider.min = '1';
+                mainSlider.max = '3';
+                mainSlider.step = '1';
+                mainSlider.value = String(state.harmonic);
+                sliderValue.textContent = String(state.harmonic);
+            }
+        }
+
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.add('show');
+            clearTimeout(window._nildaCaosToast);
+            window._nildaCaosToast = setTimeout(() => toast.classList.remove('show'), 2100);
+        }
+
+        function copyExplanation() {
+            const ta = document.createElement('textarea');
+            ta.value = EXPLANATION_TXT;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('Texto copiado al portapapeles');
+            } catch (e) {
+                showToast('No se pudo copiar automáticamente');
+            }
+            document.body.removeChild(ta);
+        }
+
+        function setupEvents() {
+            btnModeChaos.addEventListener('click', () => setMode('chaos'));
+            btnModeAtom.addEventListener('click', () => setMode('atom'));
+
+            btnPlay.addEventListener('click', () => {
+                state.playing = !state.playing;
+                playIcon.textContent = state.playing ? '⏸' : '▶';
+                playLabel.textContent = state.playing ? 'Pausa' : 'Play';
+            });
+
+            mainSlider.addEventListener('input', (e) => {
+                const v = parseFloat(e.target.value);
+                if (state.mode === 'chaos') {
+                    state.frequency = v;
+                    sliderValue.textContent = v.toFixed(1);
+                } else {
+                    state.harmonic = Math.round(v);
+                    sliderValue.textContent = String(state.harmonic);
+                }
+            });
+
+            // Modal TXT
+            document.getElementById('btn-txt').addEventListener('click', () => txtModal.classList.add('open'));
+            document.getElementById('btn-close-modal').addEventListener('click', () => txtModal.classList.remove('open'));
+            document.getElementById('btn-modal-x').addEventListener('click', () => txtModal.classList.remove('open'));
+            document.getElementById('btn-copy').addEventListener('click', copyExplanation);
+            txtModal.addEventListener('click', (e) => {
+                if (e.target === txtModal) txtModal.classList.remove('open');
+            });
+
+            // Zoom y centrado
+            document.getElementById('btn-zoom-in').addEventListener('click', () => {
+                state.targetZoom = Math.min(2.4, state.targetZoom * 1.18);
+            });
+            document.getElementById('btn-zoom-out').addEventListener('click', () => {
+                state.targetZoom = Math.max(0.55, state.targetZoom / 1.18);
+            });
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                state.targetRotX = 0.36;
+                state.targetRotY = -0.52;
+                state.targetZoom = 1.0;
+            });
+
+            // Órbita con ratón
+            canvas.addEventListener('mousedown', (e) => {
+                state.isDragging = true;
+                state.lastX = e.clientX;
+                state.lastY = e.clientY;
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (!state.isDragging) return;
+                state.targetRotY += (e.clientX - state.lastX) * 0.008;
+                state.targetRotX = Math.max(-1.35, Math.min(1.35, state.targetRotX + (e.clientY - state.lastY) * 0.008));
+                state.lastX = e.clientX;
+                state.lastY = e.clientY;
+            });
+            window.addEventListener('mouseup', () => { state.isDragging = false; });
+
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                state.targetZoom = Math.max(0.55, Math.min(2.4, state.targetZoom * (e.deltaY < 0 ? 1.08 : 0.92)));
+            }, { passive: false });
+
+            // Órbita y pellizco táctil
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    state.isDragging = true;
+                    state.lastX = e.touches[0].clientX;
+                    state.lastY = e.touches[0].clientY;
+                    state.lastPinch = null;
+                } else if (e.touches.length === 2) {
+                    state.isDragging = false;
+                    state.lastPinch = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && state.isDragging) {
+                    state.targetRotY += (e.touches[0].clientX - state.lastX) * 0.009;
+                    state.targetRotX = Math.max(-1.35, Math.min(1.35, state.targetRotX + (e.touches[0].clientY - state.lastY) * 0.009));
+                    state.lastX = e.touches[0].clientX;
+                    state.lastY = e.touches[0].clientY;
+                } else if (e.touches.length === 2 && state.lastPinch) {
+                    const d = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    if (d > 0) {
+                        state.targetZoom = Math.max(0.55, Math.min(2.4, state.targetZoom * (d / state.lastPinch)));
+                    }
+                    state.lastPinch = d;
+                }
+            }, { passive: true });
+
+            canvas.addEventListener('touchend', () => {
+                state.isDragging = false;
+                state.lastPinch = null;
+            }, { passive: true });
+        }
+
+        // -------------------- Arranque --------------------
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        setupEvents();
+        setMode('chaos');
+        requestAnimationFrame(render);
+    </script>
+</body>
+</html>
+```
