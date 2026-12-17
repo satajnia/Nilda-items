@@ -3,251 +3,248 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NILDA · Laboratorio 3D</title>
+  <title>NILDA · Muñeco de Burbujas</title>
   <style>
     :root {
-      --bg: #070b14;
-      --surface: rgba(15, 23, 42, 0.72);
-      --border: rgba(148, 163, 184, 0.22);
+      --bg: #050811;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --green: #10b981;
-      --orange: #f97316;
-      --blue: #3b82f6;
-      --purple: #8b5cf6;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       min-height: 100vh;
+      overflow-x: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background:
-        radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.14), transparent 40%),
-        radial-gradient(circle at 85% 20%, rgba(249, 115, 22, 0.14), transparent 40%),
-        radial-gradient(circle at 50% 85%, rgba(59, 130, 246, 0.18), transparent 45%),
+        radial-gradient(circle at 50% 25%, rgba(59, 130, 246, 0.2), transparent 50%),
+        radial-gradient(circle at 20% 70%, rgba(16, 185, 129, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 70%, rgba(249, 115, 22, 0.14), transparent 45%),
         var(--bg);
       color: var(--text);
-      padding: 2rem 1rem 3rem;
       display: flex;
       flex-direction: column;
       align-items: center;
-    }
-
-    .container {
-      width: 100%;
-      max-width: 820px;
+      justify-content: space-between;
+      padding: 1.5rem 0.5rem 1.2rem;
     }
 
     header {
       text-align: center;
-      margin-bottom: 2rem;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 0.35rem 0.9rem;
-      border-radius: 999px;
-      border: 1px solid rgba(59, 130, 246, 0.45);
-      background: rgba(59, 130, 246, 0.12);
-      color: #93c5fd;
-      font-size: 0.78rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      margin-bottom: 0.85rem;
+      z-index: 10;
     }
 
     h1 {
-      font-size: clamp(2rem, 6vw, 2.8rem);
+      font-size: 1.6rem;
+      letter-spacing: 0.18em;
       font-weight: 800;
-      letter-spacing: -0.02em;
-      margin-bottom: 0.4rem;
-    }
-
-    .subtitle {
-      color: var(--muted);
-      font-size: 0.98rem;
-      max-width: 520px;
-      margin: 0 auto;
-      line-height: 1.45;
-    }
-
-    .section-title {
-      font-size: 0.82rem;
       text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--muted);
-      margin: 1.8rem 0 0.9rem 0.3rem;
+      background: linear-gradient(90deg, #34d399, #60a5fa, #fb923c);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
 
-    .bubbles {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-      gap: 0.9rem;
+    header p {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+    }
+
+    /* Escenario del muñeco de burbujas */
+    .stage {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      height: 580px;
+      margin: 0.5rem auto;
+    }
+
+    /* Líneas sutiles que unen al muñeco */
+    .links-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.35;
     }
 
     .bubble {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 0.85rem;
-      padding: 1rem 1.2rem;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
+      justify-content: center;
+      text-align: center;
       text-decoration: none;
-      color: var(--text);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      color: #fff;
+      font-weight: 700;
+      padding: 0.4rem;
+      border: 1.5px solid rgba(255, 255, 255, 0.38);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      animation: float 4.5s ease-in-out infinite;
+    }
+
+    .bubble::after {
+      content: "";
+      position: absolute;
+      top: 12%;
+      left: 18%;
+      width: 28%;
+      height: 16%;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.45);
+      transform: rotate(-28deg);
+      pointer-events: none;
     }
 
     .bubble:hover, .bubble:active {
-      transform: translateY(-2px) scale(1.015);
+      transform: translate(-50%, -50%) scale(1.12);
+      z-index: 20;
     }
 
-    .dot {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      flex-shrink: 0;
-    }
-
-    .bubble-text {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
-
-    .bubble-title {
-      font-weight: 650;
-      font-size: 0.96rem;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .bubble-file {
+    .bubble span {
       font-size: 0.72rem;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      line-height: 1.15;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
     }
 
-    .green:hover { border-color: var(--green); box-shadow: 0 0 22px rgba(16, 185, 129, 0.28); }
-    .green .dot { background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .bubble small {
+      font-size: 0.56rem;
+      opacity: 0.8;
+      font-weight: 400;
+      margin-top: 2px;
+    }
 
-    .orange:hover { border-color: var(--orange); box-shadow: 0 0 22px rgba(249, 115, 22, 0.28); }
-    .orange .dot { background: var(--orange); box-shadow: 0 0 10px var(--orange); }
+    /* Colores NILDA */
+    .blue {
+      background: radial-gradient(circle at 30% 30%, rgba(96, 165, 250, 0.72), rgba(29, 78, 216, 0.55));
+      box-shadow: 0 0 28px rgba(59, 130, 246, 0.45);
+    }
+    .green {
+      background: radial-gradient(circle at 30% 30%, rgba(52, 211, 153, 0.72), rgba(4, 120, 87, 0.55));
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.4);
+    }
+    .orange {
+      background: radial-gradient(circle at 30% 30%, rgba(251, 146, 60, 0.72), rgba(194, 65, 12, 0.55));
+      box-shadow: 0 0 24px rgba(249, 115, 22, 0.4);
+    }
+    .purple {
+      background: radial-gradient(circle at 30% 30%, rgba(167, 139, 250, 0.75), rgba(91, 33, 182, 0.58));
+      box-shadow: 0 0 26px rgba(139, 92, 246, 0.48);
+    }
 
-    .blue:hover { border-color: var(--blue); box-shadow: 0 0 22px rgba(59, 130, 246, 0.28); }
-    .blue .dot { background: var(--blue); box-shadow: 0 0 10px var(--blue); }
+    /* Anatomía del muñeco (porcentajes responsive) */
+    .head      { left: 50%; top: 14%; width: 112px; height: 112px; animation-delay: 0s; }
+    .torso     { left: 50%; top: 41%; width: 132px; height: 132px; animation-delay: -1.1s; }
+    .arm-l     { left: 17%; top: 36%; width: 88px;  height: 88px;  animation-delay: -0.6s; }
+    .arm-r     { left: 83%; top: 36%; width: 88px;  height: 88px;  animation-delay: -1.8s; }
+    .hand-l    { left: 13%; top: 56%; width: 78px;  height: 78px;  animation-delay: -2.2s; }
+    .hand-r    { left: 87%; top: 56%; width: 78px;  height: 78px;  animation-delay: -0.3s; }
+    .leg-l     { left: 32%; top: 71%; width: 92px;  height: 92px;  animation-delay: -1.5s; }
+    .leg-r     { left: 68%; top: 71%; width: 92px;  height: 92px;  animation-delay: -2.7s; }
+    .foot-l    { left: 26%; top: 90%; width: 76px;  height: 76px;  animation-delay: -0.9s; }
+    .foot-r    { left: 74%; top: 90%; width: 76px;  height: 76px;  animation-delay: -2.0s; }
 
-    .purple:hover { border-color: var(--purple); box-shadow: 0 0 22px rgba(139, 92, 246, 0.28); }
-    .purple .dot { background: var(--purple); box-shadow: 0 0 10px var(--purple); }
+    @keyframes float {
+      0%, 100% { margin-top: 0px; }
+      50% { margin-top: -7px; }
+    }
 
     footer {
-      margin-top: 2.5rem;
-      text-align: center;
+      font-size: 0.72rem;
       color: var(--muted);
-      font-size: 0.8rem;
+      text-align: center;
+      z-index: 10;
     }
 
-    footer a {
-      color: #93c5fd;
-      text-decoration: none;
-    }
+    footer a { color: #93c5fd; text-decoration: none; }
   </style>
 </head>
 <body>
-  <main class="container">
-    <header>
-      <div class="badge">Sistema NILDA</div>
-      <h1>Laboratorio 3D</h1>
-      <p class="subtitle">Números en equilibrio, anillos azules y ondas tridimensionales listas para explorar.</p>
-    </header>
+  <header>
+    <h1>NILDA</h1>
+    <p>Toca cada burbuja para entrar a la simulación</p>
+  </header>
 
-    <div class="section-title">Números y Anillos</div>
-    <section class="bubbles">
-      <a class="bubble green" href="./1%E2%86%9210es.html">
-        <span class="dot"></span>
-        <span class="bubble-text">
-          <span class="bubble-title">1 → 10 (ES)</span>
-          <span class="bubble-file">1→10es.html</span>
-        </span>
-      </a>
+  <main class="stage">
+    <!-- Esqueleto luminoso sutil -->
+    <svg class="links-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <line x1="50" y1="14" x2="50" y2="41" stroke="#60a5fa" stroke-width="0.6" />
+      <line x1="50" y1="41" x2="17" y2="36" stroke="#34d399" stroke-width="0.6" />
+      <line x1="50" y1="41" x2="83" y2="36" stroke="#fb923c" stroke-width="0.6" />
+      <line x1="17" y1="36" x2="13" y2="56" stroke="#34d399" stroke-width="0.5" />
+      <line x1="83" y1="36" x2="87" y2="56" stroke="#fb923c" stroke-width="0.5" />
+      <line x1="50" y1="41" x2="32" y2="71" stroke="#60a5fa" stroke-width="0.6" />
+      <line x1="50" y1="41" x2="68" y2="71" stroke="#a78bfa" stroke-width="0.6" />
+      <line x1="32" y1="71" x2="26" y2="90" stroke="#60a5fa" stroke-width="0.5" />
+      <line x1="68" y1="71" x2="74" y2="90" stroke="#a78bfa" stroke-width="0.5" />
+    </svg>
 
-      <a class="bubble green" href="./3D_1%E2%86%9210.html">
-        <span class="dot"></span>
-        <span class="bubble-text">
-          <span class="bubble-title">3D · 1 → 10</span>
-          <span class="bubble-file">3D_1→10.html</span>
-        </span>
-      </a>
+    <!-- Cabeza: Caos Cuántico / Átomo -->
+    <a class="bubble purple head" href="./Ondas%20q%20cream%20CAOS.html">
+      <span>CAOS y<br>ÁTOMO</span>
+      <small>Ondas 3D</small>
+    </a>
 
-      <a class="bubble orange" href="./ciphers1to10.html">
-        <span class="dot"></span>
-        <span class="bubble-text">
-          <span class="bubble-title">Ciphers 1 to 10</span>
-          <span class="bubble-file">ciphers1to10.html</span>
-        </span>
-      </a>
+    <!-- Torso: Láser y Ondas EM -->
+    <a class="bubble blue torso" href="./laserYondasEM.html">
+      <span>LÁSER vs<br>ONDA EM</span>
+      <small>Dualidad</small>
+    </a>
 
-      <a class="bubble orange" href="./cyphers0o.html">
-        <span class="dot"></span>
-        <span class="bubble-text">
-          <span class="bubble-title">Cyphers 0o</span>
-          <span class="bubble-file">cyphers0o.html</span>
-        </span>
-      </a>
+    <!-- Brazo y mano izquierda: Números Verdes -->
+    <a class="bubble green arm-l" href="./1%E2%86%9210es.html">
+      <span>1 → 10<br>(ES)</span>
+      <small>Cifras</small>
+    </a>
 
-      <a class="bubble green" href="./orgcyphers.html">
-        <span class="dot"></span>
-        <span class="bubble-text">
-          <span class="bubble-title">Org Cyphers</span>
-          <span class="bubble-file">orgcyphers.html</span>
-        </span>
-      </a>
+    <a class="bubble green hand-l" href="./3D_1%E2%86%9210.html">
+      <span>3D<br>1 → 10</span>
+      <small>Modelo</small>
+    </a>
 
-      <a class="bubble blue" href="./cypher0o.md">
-        <span class="dot"></span>
-        <span class="bubble-text">
-          <span class="bubble-title">Manual Cypher 0o</span>
-          <span class="bubble-file">cypher0o.md</span>
-        </span>
-      </a>
-    </section>
+    <!-- Brazo y mano derecha: Cyphers Naranjas -->
+    <a class="bubble orange arm-r" href="./ciphers1to10.html">
+      <span>Ciphers<br>1–10</span>
+      <small>EN</small>
+    </a>
 
-    <div class="section-title">Ondas y Física 3D</div>
-    <section class="bubbles">
-      <a class="bubble blue" href="./ondasRadio.html">
-        <span class="dot"></span>
-        <span class="bubble-text">
-          <span class="bubble-title">Ondas de Radio</span>
-          <span class="bubble-file">ondasRadio.html</span>
-        </span>
-      </a>
+    <a class="bubble orange hand-r" href="./cyphers0o.html">
+      <span>Cyphers<br>0o</span>
+      <small>Anillos</small>
+    </a>
 
-      <a class="bubble orange" href="./laserYondasEM.html">
-        <span class="dot"></span>
-        <span class="bubble-text">
-          <span class="bubble-title">Láser y Ondas EM</span>
-          <span class="bubble-file">laserYondasEM.html</span>
-        </span>
-      </a>
+    <!-- Pierna y pie izquierdo: Radio y Org -->
+    <a class="bubble blue leg-l" href="./ondasRadio.html">
+      <span>Ondas de<br>Radio</span>
+      <small>Esfera 3D</small>
+    </a>
 
-      <a class="bubble purple" href="./Ondas%20q%20cream%20CAOS.html">
-        <span class="dot"></span>
-        <span class="bubble-text">
-          <span class="bubble-title">Ondas que crean CAOS</span>
-          <span class="bubble-file">Ondas q cream CAOS.html</span>
-        </span>
-      </a>
-    </section>
+    <a class="bubble green foot-l" href="./orgcyphers.html">
+      <span>Org<br>Cyphers</span>
+      <small>Original</small>
+    </a>
 
-    <footer>
-      <a href="./README.md">README.md</a> · <a href="./LICENSE">LICENSE</a>
-    </footer>
+    <!-- Pierna y pie derecho: Manuales -->
+    <a class="bubble purple leg-r" href="./cypher0o.md">
+      <span>Manual<br>0o</span>
+      <small>.md</small>
+    </a>
+
+    <a class="bubble orange foot-r" href="./README.md">
+      <span>README</span>
+      <small>Proyecto</small>
+    </a>
   </main>
+
+  <footer>
+    Sistema NILDA · <a href="./LICENSE">LICENSE</a>
+  </footer>
 </body>
 </html>
