@@ -1,0 +1,978 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sumatorio Celular Weaire-Phelan 3D (1 a 10)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js r128 & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #060911;
+            color: #f1f5f9;
+            overflow: hidden;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .glass-panel {
+            background: rgba(11, 16, 29, 0.84);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(250, 204, 21, 0.22);
+        }
+        .num-btn {
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .num-btn.active {
+            background: linear-gradient(135deg, #fef08a 0%, #f59e0b 100%);
+            color: #090d16;
+            font-weight: 700;
+            box-shadow: 0 0 18px rgba(250, 204, 21, 0.55);
+            transform: translateY(-2px) scale(1.06);
+            border-color: #fef9c3;
+        }
+        .num-btn.included {
+            background: rgba(250, 204, 21, 0.16);
+            border-color: rgba(250, 204, 21, 0.45);
+            color: #fef08a;
+        }
+        @keyframes pulseVoice {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.18); opacity: 1; }
+        }
+        .voice-pulse {
+            animation: pulseVoice 0.6s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative">
+
+    <!-- Lienzo 3D -->
+    <div id="canvas-container" class="w-full h-full absolute inset-0 z-0"></div>
+
+    <!-- Barra Superior HUD -->
+    <header class="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div class="glass-panel rounded-2xl px-4 py-2.5 pointer-events-auto flex items-center gap-3 shadow-2xl">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-yellow-200 via-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20 text-slate-950 font-bold mono text-sm">
+                Σ10
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-base font-bold tracking-tight text-white flex items-center gap-2">
+                    Sumatorio Celular Weaire-Phelan 3D
+                    <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-yellow-400/15 text-yellow-200 border border-yellow-400/30 mono">1 → 10</span>
+                </h1>
+                <p class="text-[11px] text-slate-400 hidden sm:block">Acoplamiento Cara-con-Cara • Adición Óptica Amarilla • Síntesis Vocal</p>
+            </div>
+        </div>
+
+        <!-- Visor Matemático y Vocal en Vivo -->
+        <div class="glass-panel rounded-2xl px-4 py-2.5 pointer-events-auto flex items-center gap-4 shadow-2xl">
+            <div>
+                <div class="text-[10px] uppercase tracking-wider text-slate-400">Expresión Sumatoria</div>
+                <div id="sum-formula" class="text-xs sm:text-sm font-bold text-yellow-200 mono">1 = 1 | Densidad Amarilla: 10%</div>
+            </div>
+            <div class="h-8 w-[1px] bg-slate-700/80"></div>
+            <div class="flex items-center gap-2.5">
+                <div id="spoken-word-badge" class="px-3 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold uppercase tracking-wider text-xs sm:text-sm mono">
+                    "UNO"
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Panel Inferior de Controles Interactivos -->
+    <footer class="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 z-10 flex flex-col items-center pointer-events-none">
+        <div class="glass-panel rounded-2xl p-3.5 sm:p-4 w-full max-w-4xl pointer-events-auto shadow-2xl space-y-3">
+            
+            <!-- Fila 1: Selector Individual 1 a 10 -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2">
+                <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mono">Unidades Acopladas (Cara con Cara):</span>
+                <div id="number-buttons" class="grid grid-cols-5 sm:grid-cols-10 gap-1.5 w-full sm:w-auto">
+                    <!-- Generados dinámicamente del 1 al 10 -->
+                </div>
+            </div>
+
+            <!-- Fila 2: Barra de Gradación Óptica Amarilla -->
+            <div class="w-full bg-slate-900/90 rounded-xl p-2 border border-slate-800 flex items-center gap-3">
+                <span class="text-[10px] mono text-yellow-100/80 whitespace-nowrap">Luz 10%</span>
+                <div class="flex-1 h-2.5 rounded-full bg-slate-800 overflow-hidden relative">
+                    <div id="yellow-bar" class="h-full rounded-full transition-all duration-500" style="width: 10%; background: linear-gradient(90deg, #fefce8 0%, #fef08a 35%, #facc15 70%, #d97706 100%);"></div>
+                </div>
+                <span id="yellow-percent-label" class="text-[11px] mono font-bold text-amber-300 whitespace-nowrap">10% Ámbar</span>
+            </div>
+
+            <!-- Fila 3: Controles de Bucle, Navegación, Voz y STL -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+                <!-- Anterior / Siguiente -->
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-prev" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition active:scale-95">
+                        ◀ Anterior
+                    </button>
+                    <button id="btn-next" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition active:scale-95">
+                        Siguiente ▶
+                    </button>
+                </div>
+
+                <!-- Modo Bucle y Voz -->
+                <div class="flex items-center gap-2">
+                    <button id="btn-loop" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+                        <span id="loop-icon">🔁</span> <span id="loop-text">Modo Bucle (1 → 10)</span>
+                    </button>
+
+                    <button id="btn-audio" class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+                        <span id="audio-icon">🔊</span> <span id="audio-text">Voz y Audio: ON</span>
+                    </button>
+                </div>
+
+                <!-- Exportación STL -->
+                <button id="btn-stl" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-yellow-300 to-amber-500 hover:from-yellow-200 hover:to-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-amber-950/40 transition active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                    Descargar .STL (3D Print)
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Notificación Toast Flotante -->
+    <div id="toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 glass-panel px-4 py-2 rounded-full text-xs font-medium text-yellow-200 border border-yellow-400/40 shadow-xl"></div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. ESTADO GLOBAL Y CONFIGURACIÓN DEL SUMATORIO (1 A 10)
+         * ============================================================================
+         */
+        const NUMBER_WORDS_ES = [
+            "", "uno", "dos", "tres", "cuatro", "cinco",
+            "seis", "siete", "ocho", "nueve", "diez"
+        ];
+
+        let currentCount = 1;
+        let isLooping = false;
+        let loopTimer = null;
+        let audioEnabled = true;
+        let audioCtx = null;
+
+        // Three.js Globals
+        let scene, camera, renderer, controls;
+        let chainGroup;
+        let icosahedronUnits = []; // Almacena los 10 grupos transformados cara-con-cara
+        let targetCameraCenter = new THREE.Vector3(0, 0, 0);
+        let currentCameraCenter = new THREE.Vector3(0, 0, 0);
+
+        // Geometría base compartida de la celda Weaire-Phelan interna para instanciación/STL
+        let baseWPData = null;
+
+        /**
+         * ============================================================================
+         * 2. SÍNTESIS VOCAL EN ESPAÑOL (WEB SPEECH API) + TONO ARMÓNICO (WEB AUDIO)
+         * ============================================================================
+         */
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function speakAndChime(n) {
+            const word = NUMBER_WORDS_ES[n] || String(n);
+            const badge = document.getElementById('spoken-word-badge');
+            badge.textContent = `"${word.toUpperCase()}"`;
+            badge.classList.add('voice-pulse');
+            setTimeout(() => badge.classList.remove('voice-pulse'), 650);
+
+            if (!audioEnabled) return;
+
+            // 1. Tono armónico progresivo (escala pentatónica ascendente de 1 a 10)
+            try {
+                initAudioContext();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const subOsc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+
+                // Frecuencias armónicas agradables que suben con N
+                const freqs = [0, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00];
+                const baseFreq = freqs[n] || 440;
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(baseFreq, now);
+
+                subOsc.type = 'triangle';
+                subOsc.frequency.setValueAtTime(baseFreq * 1.5, now); // Quinta justa armónica
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.18, now + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
+
+                osc.connect(gain);
+                subOsc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(now);
+                subOsc.start(now);
+                osc.stop(now + 0.6);
+                subOsc.stop(now + 0.6);
+            } catch (e) {
+                console.warn("Audio synth fallback:", e);
+            }
+
+            // 2. Voz en español mediante Web Speech API
+            if ('speechSynthesis' in window) {
+                try {
+                    window.speechSynthesis.cancel();
+                    const utterance = new SpeechSynthesisUtterance(word);
+                    utterance.lang = 'es-ES';
+                    utterance.rate = 1.05;
+                    utterance.pitch = 0.95 + (n * 0.03); // Sube ligeramente el brillo vocal al sumar
+                    utterance.volume = 1.0;
+
+                    // Seleccionar voz española si está disponible
+                    const voices = window.speechSynthesis.getVoices();
+                    const esVoice = voices.find(v => v.lang.toLowerCase().includes('es'));
+                    if (esVoice) utterance.voice = esVoice;
+
+                    window.speechSynthesis.speak(utterance);
+                } catch (err) {
+                    console.warn("SpeechSynthesis no disponible:", err);
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 3. GENERADOR DE ESPUMA CELULAR WEAIRE-PHELAN DENTRO DE UN ICOSAEDRO
+         * ============================================================================
+         * La estructura Weaire-Phelan divide el espacio en celdas de igual volumen con
+         * mínima área superficial: 2 dodecaedros irregulares (pentágonos) y 6 tetrakaidecaedros
+         * (12 pentágonos + 2 hexágonos) por celda unidad cúbica (grupo espacial Pm-3n).
+         */
+        function generateWeairePhelanInsideIcosahedron(icoRadius) {
+            if (baseWPData) return baseWPData;
+
+            const icoGeo = new THREE.IcosahedronGeometry(icoRadius, 0);
+            const posAttr = icoGeo.attributes.position;
+
+            // Extraer las 20 caras triangulares únicas y los 12 vértices del icosaedro
+            const faces = [];
+            const uniqueVerts = [];
+            const edgesSet = new Set();
+            const outerEdges = [];
+
+            function getUniqueVertIndex(v) {
+                for (let i = 0; i < uniqueVerts.length; i++) {
+                    if (uniqueVerts[i].distanceToSquared(v) < 1e-5) return i;
+                }
+                uniqueVerts.push(v.clone());
+                return uniqueVerts.length - 1;
+            }
+
+            for (let i = 0; i < posAttr.count; i += 3) {
+                const a = new THREE.Vector3().fromBufferAttribute(posAttr, i);
+                const b = new THREE.Vector3().fromBufferAttribute(posAttr, i + 1);
+                const c = new THREE.Vector3().fromBufferAttribute(posAttr, i + 2);
+
+                const ia = getUniqueVertIndex(a);
+                const ib = getUniqueVertIndex(b);
+                const ic = getUniqueVertIndex(c);
+
+                const center = new THREE.Vector3().add(a).add(b).add(c).divideScalar(3);
+                const normal = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+                if (normal.dot(center) < 0) normal.negate();
+
+                faces.push({ a, b, c, center, normal });
+
+                // Registrar aristas exteriores del icosaedro
+                [[ia, ib], [ib, ic], [ic, ia]].forEach(([u, v]) => {
+                    const key = u < v ? `${u}_${v}` : `${v}_${u}`;
+                    if (!edgesSet.has(key)) {
+                        edgesSet.add(key);
+                        outerEdges.push([uniqueVerts[u].clone(), uniqueVerts[v].clone()]);
+                    }
+                });
+            }
+
+            // Generar semillas de Voronoi siguiendo la simetría Pm-3n de Weaire-Phelan:
+            // - 2 posiciones dodecaédricas: (0,0,0) y (0.5, 0.5, 0.5)
+            // - 6 posiciones tetrakaidecaédricas: (0.25, 0.5, 0), (0.75, 0.5, 0), etc.
+            const cellScale = icoRadius * 1.15;
+            const wpBaseSeeds = [
+                [0, 0, 0],
+                [0.5, 0.5, 0.5],
+                [0.25, 0.5, 0], [0.75, 0.5, 0],
+                [0, 0.25, 0.5], [0, 0.75, 0.5],
+                [0.5, 0, 0.25], [0.5, 0, 0.75]
+            ];
+
+            const seeds = [];
+            for (let gx = -1; gx <= 1; gx++) {
+                for (let gy = -1; gy <= 1; gy++) {
+                    for (let gz = -1; gz <= 1; gz++) {
+                        wpBaseSeeds.forEach(([sx, sy, sz]) => {
+                            const p = new THREE.Vector3(
+                                (gx + sx - 0.25) * cellScale,
+                                (gy + sy - 0.25) * cellScale,
+                                (gz + sz - 0.25) * cellScale
+                            );
+                            if (p.length() < icoRadius * 1.25) {
+                                seeds.push(p);
+                            }
+                        });
+                    }
+                }
+            }
+
+            // Función auxiliar: comprueba si un punto está dentro del icosaedro (usando sus 20 planos)
+            const inradius = faces[0].center.dot(faces[0].normal);
+            function isInsideIcosahedron(pt, margin = 0.96) {
+                for (let f = 0; f < faces.length; f++) {
+                    if (pt.dot(faces[f].normal) > inradius * margin) return false;
+                }
+                return true;
+            }
+
+            // Muestreo 3D de alta precisión para extraer las aristas de frontera (triple junctions de Plateau)
+            // donde 3 celdas Weaire-Phelan se encuentran formando los puntales de la espuma
+            const wpStruts = [];
+            const wpNodes = [];
+            const nodeHash = new Map();
+
+            function addWPNode(v) {
+                const kx = Math.round(v.x * 18);
+                const ky = Math.round(v.y * 18);
+                const kz = Math.round(v.z * 18);
+                const key = `${kx},${ky},${kz}`;
+                if (nodeHash.has(key)) return nodeHash.get(key);
+                const idx = wpNodes.length;
+                wpNodes.push(v.clone());
+                nodeHash.set(key, idx);
+                return idx;
+            }
+
+            // Encontrar los vértices de Voronoi de Weaire-Phelan (equidistantes a 4 semillas)
+            const voronoiVertices = [];
+            const step = icoRadius * 0.14;
+            for (let x = -icoRadius; x <= icoRadius; x += step) {
+                for (let y = -icoRadius; y <= icoRadius; y += step) {
+                    for (let z = -icoRadius; z <= icoRadius; z += step) {
+                        const p = new THREE.Vector3(x, y, z);
+                        if (!isInsideIcosahedron(p, 0.94)) continue;
+
+                        // Buscar las 4 semillas más cercanas
+                        const dists = seeds.map((s, idx) => ({ idx, d: p.distanceToSquared(s), s }))
+                            .sort((a, b) => a.d - b.d);
+
+                        // Si está cerca de una arista triple (d1 ≈ d2 ≈ d3)
+                        const d1 = Math.sqrt(dists[0].d);
+                        const d2 = Math.sqrt(dists[1].d);
+                        const d3 = Math.sqrt(dists[2].d);
+
+                        if (Math.abs(d2 - d1) < step * 0.42 && Math.abs(d3 - d2) < step * 0.48) {
+                            // Proyectar hacia el circuncentro de las 3 semillas más cercanas
+                            const mid = new THREE.Vector3()
+                                .add(dists[0].s)
+                                .add(dists[1].s)
+                                .add(dists[2].s)
+                                .divideScalar(3);
+                            const projected = p.clone().lerp(mid, 0.25);
+                            if (isInsideIcosahedron(projected, 0.95)) {
+                                addWPNode(projected);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Conectar nodos cercanos de la espuma Weaire-Phelan formando las celdas poliédricas
+            const maxStrutLen = step * 1.95;
+            const minStrutLen = step * 0.45;
+            for (let i = 0; i < wpNodes.length; i++) {
+                for (let j = i + 1; j < wpNodes.length; j++) {
+                    const d = wpNodes[i].distanceTo(wpNodes[j]);
+                    if (d >= minStrutLen && d <= maxStrutLen) {
+                        wpStruts.push([wpNodes[i], wpNodes[j]]);
+                    }
+                }
+            }
+
+            // Conectar también los nodos periféricos de la espuma con los vértices y centros de cara del icosaedro
+            // para lograr el aspecto arquitectónico de la imagen de referencia
+            faces.forEach(f => {
+                // Sub-triángulos interiores en cada cara del icosaedro (estilo geodésico Weaire-Phelan)
+                const subA = f.a.clone().lerp(f.center, 0.38);
+                const subB = f.b.clone().lerp(f.center, 0.38);
+                const subC = f.c.clone().lerp(f.center, 0.38);
+
+                wpStruts.push([subA, subB], [subB, subC], [subC, subA]);
+                wpStruts.push([f.a, subA], [f.b, subB], [f.c, subC]);
+
+                // Conectar el anillo interior de la cara con el nodo Weaire-Phelan interno más cercano
+                let closestNode = null;
+                let bestD = Infinity;
+                wpNodes.forEach(wn => {
+                    const d = wn.distanceTo(f.center);
+                    if (d < bestD) {
+                        bestD = d;
+                        closestNode = wn;
+                    }
+                });
+                if (closestNode && bestD < icoRadius * 0.65) {
+                    wpStruts.push([subA, closestNode], [subB, closestNode], [subC, closestNode]);
+                }
+            });
+
+            baseWPData = {
+                icoGeo,
+                faces,
+                outerEdges,
+                wpNodes,
+                wpStruts,
+                icoRadius
+            };
+            return baseWPData;
+        }
+
+        /**
+         * ============================================================================
+         * 4. CONSTRUCCIÓN DE CADA UNIDAD ICOSAÉDRICA Y ACOPLAMIENTO CARA-CON-CARA
+         * ============================================================================
+         */
+        function createCylinderBetween(p1, p2, radius, material) {
+            const dir = new THREE.Vector3().subVectors(p2, p1);
+            const len = dir.length();
+            const geo = new THREE.CylinderGeometry(radius, radius, len, 6, 1);
+            const mesh = new THREE.Mesh(geo, material);
+            mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+            mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+            return mesh;
+        }
+
+        /**
+         * Calcula las matrices de transformación exactas para encadenar 10 icosaedros
+         * compartiendo exactamente una cara triangular entre el icosaedro N y N+1.
+         */
+        function buildIcosahedronChain(wpData) {
+            chainGroup = new THREE.Group();
+            scene.add(chainGroup);
+            icosahedronUnits = [];
+
+            // Mantener registro de centros ya ocupados para evitar auto-intersecciones en la espiral 3D
+            const occupiedCenters = [];
+
+            // Transformación acumulativa (Matriz 4x4)
+            let currentMatrix = new THREE.Matrix4().identity();
+
+            for (let index = 1; index <= 10; index++) {
+                const unitGroup = new THREE.Group();
+                unitGroup.matrixAutoUpdate = false;
+                unitGroup.matrix.copy(currentMatrix);
+
+                // Factor de acumulación amarilla (1 = 0.10, 10 = 1.00)
+                const t = (index - 1) / 9; // 0.0 en 1, 1.0 en 10
+
+                // Paleta óptica: de amarillo super claro translúcido (#FFFDE0) a ámbar dorado intenso (#F59E0B)
+                const paleYellow = new THREE.Color(0xfffde4);
+                const warmGold = new THREE.Color(0xf59e0b);
+                const unitColor = paleYellow.clone().lerp(warmGold, Math.pow(t, 0.85));
+
+                const strutColor = new THREE.Color(0xfef9c3).lerp(new THREE.Color(0xd97706), t);
+
+                // 1. Caras exteriores semitransparentes (efecto aditivo óptico al mirar a través)
+                const shellMat = new THREE.MeshPhysicalMaterial({
+                    color: unitColor,
+                    transparent: true,
+                    opacity: 0.08 + t * 0.24, // 8% en el 1 -> 32% en el 10 (se suman al superponerse)
+                    roughness: 0.25,
+                    metalness: 0.05,
+                    transmission: 0.35,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                });
+                const shellMesh = new THREE.Mesh(wpData.icoGeo, shellMat);
+                unitGroup.add(shellMesh);
+
+                // 2. Núcleo interno luminoso suave (simula la luz atrapada en las burbujas Weaire-Phelan)
+                const coreGeo = new THREE.DodecahedronGeometry(wpData.icoRadius * 0.48, 1);
+                const coreMat = new THREE.MeshBasicMaterial({
+                    color: new THREE.Color(0xfef08a).lerp(new THREE.Color(0xfbbf24), t),
+                    transparent: true,
+                    opacity: 0.14 + t * 0.32,
+                    depthWrite: false
+                });
+                const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+                unitGroup.add(coreMesh);
+
+                // 3. Aristas exteriores principales del icosaedro (cilindros finos bien definidos)
+                const outerEdgeMat = new THREE.MeshStandardMaterial({
+                    color: strutColor,
+                    emissive: strutColor,
+                    emissiveIntensity: 0.12 + t * 0.28,
+                    roughness: 0.3,
+                    metalness: 0.15,
+                    transparent: true,
+                    opacity: 0.65 + t * 0.35
+                });
+
+                wpData.outerEdges.forEach(([pA, pB]) => {
+                    const edgeMesh = createCylinderBetween(pA, pB, 0.022, outerEdgeMat);
+                    unitGroup.add(edgeMesh);
+                });
+
+                // 4. Puntales internos de la espuma Weaire-Phelan
+                const wpStrutMat = new THREE.MeshStandardMaterial({
+                    color: unitColor,
+                    emissive: unitColor,
+                    emissiveIntensity: 0.15 + t * 0.3,
+                    roughness: 0.35,
+                    transparent: true,
+                    opacity: 0.55 + t * 0.42
+                });
+
+                wpData.wpStruts.forEach(([pA, pB]) => {
+                    const strut = createCylinderBetween(pA, pB, 0.013, wpStrutMat);
+                    unitGroup.add(strut);
+                });
+
+                // Guardar centro mundial de este icosaedro para auto-enfocar la cámara
+                const worldCenter = new THREE.Vector3(0, 0, 0).applyMatrix4(currentMatrix);
+                occupiedCenters.push(worldCenter.clone());
+
+                chainGroup.add(unitGroup);
+                icosahedronUnits.push({
+                    index,
+                    group: unitGroup,
+                    worldCenter,
+                    localMatrix: currentMatrix.clone(),
+                    shellMat,
+                    coreMat,
+                    outerEdgeMat,
+                    wpStrutMat
+                });
+
+                // ====================================================================
+                // CÁLCULO EXACTO DE UNIÓN CARA CON CARA PARA EL SIGUIENTE ICOSAEDRO
+                // ====================================================================
+                // Elegimos una cara triangular que haga avanzar la cadena en una elegante
+                // espiral 3D orgánica sin chocar con icosaedros previos.
+                let bestFace = null;
+                let bestScore = -Infinity;
+
+                for (let fIdx = 0; fIdx < wpData.faces.length; fIdx++) {
+                    const f = wpData.faces[fIdx];
+                    // En un icosaedro regular, al reflejarse sobre una cara, el nuevo centro está a
+                    // distancia 2 * inradius en la dirección de la normal de dicha cara.
+                    const inradius = f.center.dot(f.normal);
+                    const candidateLocalCenter = f.normal.clone().multiplyScalar(2 * inradius);
+                    const candidateWorldCenter = candidateLocalCenter.clone().applyMatrix4(currentMatrix);
+
+                    // Verificar que no solape con ningún icosaedro anterior
+                    let minDistToExisting = Infinity;
+                    for (const prevC of occupiedCenters) {
+                        const d = candidateWorldCenter.distanceTo(prevC);
+                        if (d < minDistToExisting) minDistToExisting = d;
+                    }
+
+                    if (minDistToExisting < wpData.icoRadius * 1.45) continue;
+
+                    // Puntuación estética: favorecer crecimiento diagonal helicoidal suave
+                    const spiralBias = candidateWorldCenter.x * 0.45 +
+                                       Math.sin(index * 0.9) * candidateWorldCenter.y * 0.55 +
+                                       Math.cos(index * 0.9) * candidateWorldCenter.z * 0.55;
+
+                    const score = spiralBias + minDistToExisting * 0.2;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestFace = f;
+                    }
+                }
+
+                if (bestFace) {
+                    // Reflexión especular exacta respecto al plano de la cara compartida:
+                    // Un icosaedro es simétrico respecto al plano de cualquiera de sus caras,
+                    // por lo que la reflexión traslada el icosaedro exactamente 2*inradius*normal
+                    // y alinea los 3 vértices de la cara compartida 1 a 1 sin hueco alguno.
+                    const n = bestFace.normal;
+                    const d = bestFace.center.dot(n); // inradius
+
+                    // Matriz de reflexión en el plano n·x = d:
+                    // M_refl = I - 2 * n * n^T, con traslación 2 * d * n
+                    const refl = new THREE.Matrix4().set(
+                        1 - 2 * n.x * n.x, -2 * n.x * n.y,     -2 * n.x * n.z,     2 * d * n.x,
+                        -2 * n.y * n.x,    1 - 2 * n.y * n.y,  -2 * n.y * n.z,     2 * d * n.y,
+                        -2 * n.z * n.x,    -2 * n.z * n.y,     1 - 2 * n.z * n.z,  2 * d * n.z,
+                        0,                 0,                  0,                  1
+                    );
+
+                    currentMatrix = currentMatrix.clone().multiply(refl);
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. ACTUALIZACIÓN DE ESTADO VISUAL Y SUMATORIO (1 A N)
+         * ============================================================================
+         */
+        function setActiveCount(newCount, shouldSpeak = true) {
+            currentCount = Math.max(1, Math.min(10, newCount));
+
+            // Mostrar icosaedros del 1 hasta currentCount y calcular centroide activo
+            const centroid = new THREE.Vector3(0, 0, 0);
+            icosahedronUnits.forEach(unit => {
+                const isVisible = unit.index <= currentCount;
+                unit.group.visible = isVisible;
+
+                if (isVisible) {
+                    centroid.add(unit.worldCenter);
+                    // Resaltar el último icosaedro añadido con un pulso de brillo
+                    const isLatest = unit.index === currentCount;
+                    unit.outerEdgeMat.emissiveIntensity = isLatest ? 0.55 : 0.15 + (unit.index / 10) * 0.25;
+                }
+            });
+
+            centroid.divideScalar(currentCount);
+            targetCameraCenter.copy(centroid);
+
+            // Actualizar fórmula matemática del sumatorio (1 + 1 + ... = N)
+            const onesChain = Array(currentCount).fill("1").join(" + ");
+            const densityPct = currentCount * 10;
+            document.getElementById('sum-formula').textContent =
+                `${onesChain} = ${currentCount} | Densidad Amarilla: ${densityPct}%`;
+
+            // Actualizar barra de intensidad amarilla
+            document.getElementById('yellow-bar').style.width = `${densityPct}%`;
+            document.getElementById('yellow-percent-label').textContent = `${densityPct}% Ámbar`;
+
+            // Actualizar estado de botones 1..10
+            for (let i = 1; i <= 10; i++) {
+                const btn = document.getElementById(`num-btn-${i}`);
+                if (!btn) continue;
+                btn.classList.remove('active', 'included');
+                if (i === currentCount) {
+                    btn.classList.add('active');
+                } else if (i < currentCount) {
+                    btn.classList.add('included');
+                }
+            }
+
+            if (shouldSpeak) {
+                speakAndChime(currentCount);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 6. MODO BUCLE AUTOMÁTICO (1 → 10)
+         * ============================================================================
+         */
+        function toggleLoopMode() {
+            isLooping = !isLooping;
+            const btn = document.getElementById('btn-loop');
+            const icon = document.getElementById('loop-icon');
+            const text = document.getElementById('loop-text');
+
+            if (isLooping) {
+                btn.classList.add('bg-amber-500/40', 'border-amber-300');
+                icon.textContent = '⏸';
+                text.textContent = 'Detener Bucle';
+
+                // Si ya estaba en 10, reiniciar en 1 inmediatamente
+                if (currentCount >= 10) {
+                    setActiveCount(1, true);
+                } else {
+                    speakAndChime(currentCount);
+                }
+
+                loopTimer = setInterval(() => {
+                    const next = currentCount >= 10 ? 1 : currentCount + 1;
+                    setActiveCount(next, true);
+                }, 1800);
+            } else {
+                btn.classList.remove('bg-amber-500/40', 'border-amber-300');
+                icon.textContent = '🔁';
+                text.textContent = 'Modo Bucle (1 → 10)';
+                clearInterval(loopTimer);
+                loopTimer = null;
+            }
+        }
+
+        function stopLoopIfActive() {
+            if (isLooping) {
+                toggleLoopMode();
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. EXPORTADOR STL BINARIO PARA IMPRESIÓN 3D (1 A N ICOSAEDROS UNIDOS)
+         * ============================================================================
+         */
+        function exportCurrentChainToSTL() {
+            showToast(`Generando STL sólido de ${currentCount} icosaedro(s) Weaire-Phelan...`);
+
+            setTimeout(() => {
+                try {
+                    const scaleMM = 22.0; // ~44 mm por icosaedro (ideal para impresión 3D)
+                    const triangles = [];
+                    const radialSegs = 6;
+
+                    function pushTriangle(v1, v2, v3) {
+                        const e1 = new THREE.Vector3().subVectors(v2, v1);
+                        const e2 = new THREE.Vector3().subVectors(v3, v1);
+                        const normal = new THREE.Vector3().crossVectors(e1, e2).normalize();
+                        triangles.push({ normal, v1, v2, v3 });
+                    }
+
+                    function addCylinderToSTL(pA, pB, radius) {
+                        const axis = new THREE.Vector3().subVectors(pB, pA);
+                        const len = axis.length();
+                        if (len < 0.01) return;
+                        axis.normalize();
+
+                        const ref = Math.abs(axis.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+                        const u = new THREE.Vector3().crossVectors(axis, ref).normalize();
+                        const v = new THREE.Vector3().crossVectors(axis, u).normalize();
+
+                        const ringA = [];
+                        const ringB = [];
+                        for (let i = 0; i < radialSegs; i++) {
+                            const theta = (i / radialSegs) * Math.PI * 2;
+                            const offset = u.clone().multiplyScalar(Math.cos(theta) * radius)
+                                .add(v.clone().multiplyScalar(Math.sin(theta) * radius));
+                            ringA.push(pA.clone().add(offset));
+                            ringB.push(pB.clone().add(offset));
+                        }
+
+                        for (let i = 0; i < radialSegs; i++) {
+                            const next = (i + 1) % radialSegs;
+                            pushTriangle(ringA[i], ringB[i], ringB[next]);
+                            pushTriangle(ringA[i], ringB[next], ringA[next]);
+                            pushTriangle(pA, ringA[next], ringA[i]);
+                            pushTriangle(pB, ringB[i], ringB[next]);
+                        }
+                    }
+
+                    // Recorrer los icosaedros activos (1 hasta currentCount) y transformar sus puntales
+                    for (let idx = 0; idx < currentCount; idx++) {
+                        const unit = icosahedronUnits[idx];
+                        const mat = unit.localMatrix;
+
+                        // Aristas exteriores del icosaedro
+                        baseWPData.outerEdges.forEach(([a, b]) => {
+                            const wa = a.clone().applyMatrix4(mat).multiplyScalar(scaleMM);
+                            const wb = b.clone().applyMatrix4(mat).multiplyScalar(scaleMM);
+                            addCylinderToSTL(wa, wb, 0.026 * scaleMM);
+                        });
+
+                        // Puntales internos Weaire-Phelan
+                        baseWPData.wpStruts.forEach(([a, b]) => {
+                            const wa = a.clone().applyMatrix4(mat).multiplyScalar(scaleMM);
+                            const wb = b.clone().applyMatrix4(mat).multiplyScalar(scaleMM);
+                            addCylinderToSTL(wa, wb, 0.016 * scaleMM);
+                        });
+                    }
+
+                    // Escribir archivo STL Binario
+                    const totalTriangles = triangles.length;
+                    const buffer = new ArrayBuffer(84 + totalTriangles * 50);
+                    const view = new DataView(buffer);
+
+                    const header = `Sumatorio Weaire-Phelan 3D - ${currentCount} Unidades`;
+                    for (let i = 0; i < header.length; i++) {
+                        view.setUint8(i, header.charCodeAt(i));
+                    }
+                    view.setUint32(80, totalTriangles, true);
+
+                    let offset = 84;
+                    for (let i = 0; i < totalTriangles; i++) {
+                        const t = triangles[i];
+                        view.setFloat32(offset, t.normal.x, true); offset += 4;
+                        view.setFloat32(offset, t.normal.y, true); offset += 4;
+                        view.setFloat32(offset, t.normal.z, true); offset += 4;
+
+                        [t.v1, t.v2, t.v3].forEach(v => {
+                            view.setFloat32(offset, v.x, true); offset += 4;
+                            view.setFloat32(offset, v.y, true); offset += 4;
+                            view.setFloat32(offset, v.z, true); offset += 4;
+                        });
+
+                        view.setUint16(offset, 0, true); offset += 2;
+                    }
+
+                    const blob = new Blob([buffer], { type: 'application/octet-stream' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `WeairePhelan_Sumatorio_${currentCount}.stl`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+
+                    showToast(`✅ STL descargado (${currentCount} unidades, ${totalTriangles.toLocaleString()} triángulos).`);
+                } catch (err) {
+                    console.error(err);
+                    showToast("❌ Error al generar el archivo STL.");
+                }
+            }, 60);
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(window.toastTimeout);
+            window.toastTimeout = setTimeout(() => el.classList.add('hidden'), 3800);
+        }
+
+        /**
+         * ============================================================================
+         * 8. INICIALIZACIÓN DE ESCENA THREE.JS Y EVENTOS UI
+         * ============================================================================
+         */
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x060911, 0.045);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 120);
+            camera.position.set(0, 1.4, 5.2);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.2;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.minDistance = 2.0;
+            controls.maxDistance = 22.0;
+
+            // Iluminación de estudio para resaltar la translucidez amarilla
+            const ambientLight = new THREE.AmbientLight(0xfffbeb, 0.95);
+            scene.add(ambientLight);
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
+            keyLight.position.set(5, 8, 6);
+            scene.add(keyLight);
+
+            const warmFill = new THREE.PointLight(0xfde047, 1.6, 25);
+            warmFill.position.set(-4, 3, 5);
+            scene.add(warmFill);
+
+            const rimLight = new THREE.PointLight(0xf59e0b, 1.4, 25);
+            rimLight.position.set(4, -4, -5);
+            scene.add(rimLight);
+
+            // Rejilla sutil de laboratorio
+            const grid = new THREE.GridHelper(18, 36, 0x334155, 0x0f172a);
+            grid.position.y = -2.2;
+            scene.add(grid);
+
+            // Construir geometría base Weaire-Phelan y cadena de 10 icosaedros
+            const wpData = generateWeairePhelanInsideIcosahedron(1.0);
+            buildIcosahedronChain(wpData);
+
+            // Crear botones numéricos del 1 al 10
+            const btnContainer = document.getElementById('number-buttons');
+            for (let i = 1; i <= 10; i++) {
+                const btn = document.createElement('button');
+                btn.id = `num-btn-${i}`;
+                btn.textContent = i;
+                btn.className = 'num-btn py-1.5 px-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-semibold mono text-slate-300';
+                btn.addEventListener('click', () => {
+                    stopLoopIfActive();
+                    setActiveCount(i, true);
+                });
+                btnContainer.appendChild(btn);
+            }
+
+            // Listeners de navegación y controles
+            document.getElementById('btn-prev').addEventListener('click', () => {
+                stopLoopIfActive();
+                const prev = currentCount > 1 ? currentCount - 1 : 10;
+                setActiveCount(prev, true);
+            });
+
+            document.getElementById('btn-next').addEventListener('click', () => {
+                stopLoopIfActive();
+                const next = currentCount < 10 ? currentCount + 1 : 1;
+                setActiveCount(next, true);
+            });
+
+            document.getElementById('btn-loop').addEventListener('click', toggleLoopMode);
+
+            document.getElementById('btn-audio').addEventListener('click', () => {
+                audioEnabled = !audioEnabled;
+                document.getElementById('audio-icon').textContent = audioEnabled ? '🔊' : '🔇';
+                document.getElementById('audio-text').textContent = audioEnabled ? 'Voz y Audio: ON' : 'Voz y Audio: OFF';
+                if (audioEnabled) speakAndChime(currentCount);
+            });
+
+            document.getElementById('btn-stl').addEventListener('click', exportCurrentChainToSTL);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // Cargar voces del navegador si están disponibles de forma asíncrona
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+            }
+
+            // Inicializar en 1 (sin hablar automáticamente antes del primer clic del usuario)
+            setActiveCount(1, false);
+        }
+
+        /**
+         * ============================================================================
+         * 9. BUCLE DE ANIMACIÓN SUAVE Y AUTO-CENTRADO DE CÁMARA
+         * ============================================================================
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Rotación suave de la estructura alrededor de su centroide activo
+            if (chainGroup) {
+                chainGroup.rotation.y += 0.0045;
+            }
+
+            // Calcular centroide mundial rotado para que la cámara siga suavemente la cadena
+            const rotatedTarget = targetCameraCenter.clone().applyAxisAngle(
+                new THREE.Vector3(0, 1, 0),
+                chainGroup ? chainGroup.rotation.y : 0
+            );
+            currentCameraCenter.lerp(rotatedTarget, 0.05);
+            controls.target.copy(currentCameraCenter);
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            init();
+            animate();
+        };
+    </script>
+</body>
+</html>
+```
