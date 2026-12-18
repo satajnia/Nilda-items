@@ -1,250 +1,734 @@
+```html
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NILDA · Muñeco de Burbujas</title>
-  <style>
-    :root {
-      --bg: #050811;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      min-height: 100vh;
-      overflow-x: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background:
-        radial-gradient(circle at 50% 25%, rgba(59, 130, 246, 0.2), transparent 50%),
-        radial-gradient(circle at 20% 70%, rgba(16, 185, 129, 0.14), transparent 45%),
-        radial-gradient(circle at 80% 70%, rgba(249, 115, 22, 0.14), transparent 45%),
-        var(--bg);
-      color: var(--text);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      padding: 1.5rem 0.5rem 1.2rem;
-    }
-
-    header {
-      text-align: center;
-      z-index: 10;
-    }
-
-    h1 {
-      font-size: 1.6rem;
-      letter-spacing: 0.18em;
-      font-weight: 800;
-      text-transform: uppercase;
-      background: linear-gradient(90deg, #34d399, #60a5fa, #fb923c);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    header p {
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin-top: 0.25rem;
-    }
-
-    /* Escenario del muñeco de burbujas */
-    .stage {
-      position: relative;
-      width: 100%;
-      max-width: 440px;
-      height: 580px;
-      margin: 0.5rem auto;
-    }
-
-    /* Líneas sutiles que unen al muñeco */
-    .links-svg {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      opacity: 0.35;
-    }
-
-    .bubble {
-      position: absolute;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      text-decoration: none;
-      color: #fff;
-      font-weight: 700;
-      padding: 0.4rem;
-      border: 1.5px solid rgba(255, 255, 255, 0.38);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      transition: transform 0.25s ease, box-shadow 0.25s ease;
-      animation: float 4.5s ease-in-out infinite;
-    }
-
-    .bubble::after {
-      content: "";
-      position: absolute;
-      top: 12%;
-      left: 18%;
-      width: 28%;
-      height: 16%;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.45);
-      transform: rotate(-28deg);
-      pointer-events: none;
-    }
-
-    .bubble:hover, .bubble:active {
-      transform: translate(-50%, -50%) scale(1.12);
-      z-index: 20;
-    }
-
-    .bubble span {
-      font-size: 0.72rem;
-      line-height: 1.15;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
-    }
-
-    .bubble small {
-      font-size: 0.56rem;
-      opacity: 0.8;
-      font-weight: 400;
-      margin-top: 2px;
-    }
-
-    /* Colores NILDA */
-    .blue {
-      background: radial-gradient(circle at 30% 30%, rgba(96, 165, 250, 0.72), rgba(29, 78, 216, 0.55));
-      box-shadow: 0 0 28px rgba(59, 130, 246, 0.45);
-    }
-    .green {
-      background: radial-gradient(circle at 30% 30%, rgba(52, 211, 153, 0.72), rgba(4, 120, 87, 0.55));
-      box-shadow: 0 0 24px rgba(16, 185, 129, 0.4);
-    }
-    .orange {
-      background: radial-gradient(circle at 30% 30%, rgba(251, 146, 60, 0.72), rgba(194, 65, 12, 0.55));
-      box-shadow: 0 0 24px rgba(249, 115, 22, 0.4);
-    }
-    .purple {
-      background: radial-gradient(circle at 30% 30%, rgba(167, 139, 250, 0.75), rgba(91, 33, 182, 0.58));
-      box-shadow: 0 0 26px rgba(139, 92, 246, 0.48);
-    }
-
-    /* Anatomía del muñeco (porcentajes responsive) */
-    .head      { left: 50%; top: 14%; width: 112px; height: 112px; animation-delay: 0s; }
-    .torso     { left: 50%; top: 41%; width: 132px; height: 132px; animation-delay: -1.1s; }
-    .arm-l     { left: 17%; top: 36%; width: 88px;  height: 88px;  animation-delay: -0.6s; }
-    .arm-r     { left: 83%; top: 36%; width: 88px;  height: 88px;  animation-delay: -1.8s; }
-    .hand-l    { left: 13%; top: 56%; width: 78px;  height: 78px;  animation-delay: -2.2s; }
-    .hand-r    { left: 87%; top: 56%; width: 78px;  height: 78px;  animation-delay: -0.3s; }
-    .leg-l     { left: 32%; top: 71%; width: 92px;  height: 92px;  animation-delay: -1.5s; }
-    .leg-r     { left: 68%; top: 71%; width: 92px;  height: 92px;  animation-delay: -2.7s; }
-    .foot-l    { left: 26%; top: 90%; width: 76px;  height: 76px;  animation-delay: -0.9s; }
-    .foot-r    { left: 74%; top: 90%; width: 76px;  height: 76px;  animation-delay: -2.0s; }
-
-    @keyframes float {
-      0%, 100% { margin-top: 0px; }
-      50% { margin-top: -7px; }
-    }
-
-    footer {
-      font-size: 0.72rem;
-      color: var(--muted);
-      text-align: center;
-      z-index: 10;
-    }
-
-    footer a { color: #93c5fd; text-decoration: none; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bubble Man — 3D Icosahedron Portfolio</title>
+    <!-- Tailwind CSS for clean, responsive UI overlays -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js r128 and OrbitControls via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050a09;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #e8f5ee;
+        }
+        /* Layered glowing hexagonal tile background behind the transparent WebGL canvas */
+        #hex-bg {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background:
+                radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.14) 0%, rgba(6, 17, 14, 0.92) 55%, #040807 100%);
+            overflow: hidden;
+        }
+        #hex-bg::before {
+            content: "";
+            position: absolute;
+            inset: -40px;
+            opacity: 0.42;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0L56 16.16V48.5L28 64.66L0 48.5V16.16L28 0ZM28 97L56 80.84V48.5L28 32.34L0 48.5V80.84L28 97Z' fill='none' stroke='%2334d399' stroke-opacity='0.28' stroke-width='1'/%3E%3Cpath d='M28 6L50 18.7V44.1L28 56.8L6 44.1V18.7L28 6Z' fill='%230d211b' fill-opacity='0.28'/%3E%3C/svg%3E");
+            background-size: 56px 97px;
+            background-position: 0 0;
+            mask-image: radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 1) 20%, rgba(0, 0, 0, 0.15) 85%);
+            -webkit-mask-image: radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 1) 20%, rgba(0, 0, 0, 0.15) 85%);
+            animation: hexDrift 26s linear infinite;
+        }
+        @keyframes hexDrift {
+            0% { transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(56px, 97px, 0); }
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            touch-action: none;
+        }
+        /* Subtle glassmorphism for floating cards */
+        .glass-panel {
+            background: rgba(8, 18, 15, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(134, 239, 172, 0.24);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.58), 0 0 26px rgba(52, 211, 153, 0.08);
+        }
+        /* Smooth fade/scale transition for node card */
+        .node-card {
+            transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .node-card.hidden-card {
+            opacity: 0;
+            transform: translateY(14px) scale(0.96);
+            pointer-events: none;
+        }
+        .node-card.visible-card {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+        }
+        /* Strictly anchor the popup card cleanly inside mobile portrait viewports */
+        #node-card {
+            position: fixed;
+            left: 12px;
+            right: 12px;
+            bottom: 16px;
+            width: auto;
+            max-width: 360px;
+            margin: 0 auto;
+            z-index: 30;
+        }
+        @media (min-width: 640px) {
+            #node-card {
+                left: auto;
+                right: 24px;
+                bottom: 24px;
+                width: 100%;
+                max-width: 384px;
+                margin: 0;
+            }
+        }
+    </style>
 </head>
 <body>
-  <header>
-    <h1>NILDA</h1>
-    <p>Toca cada burbuja para entrar a la simulación</p>
-  </header>
 
-  <main class="stage">
-    <!-- Esqueleto luminoso sutil -->
-    <svg class="links-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
-      <line x1="50" y1="14" x2="50" y2="41" stroke="#60a5fa" stroke-width="0.6" />
-      <line x1="50" y1="41" x2="17" y2="36" stroke="#34d399" stroke-width="0.6" />
-      <line x1="50" y1="41" x2="83" y2="36" stroke="#fb923c" stroke-width="0.6" />
-      <line x1="17" y1="36" x2="13" y2="56" stroke="#34d399" stroke-width="0.5" />
-      <line x1="83" y1="36" x2="87" y2="56" stroke="#fb923c" stroke-width="0.5" />
-      <line x1="50" y1="41" x2="32" y2="71" stroke="#60a5fa" stroke-width="0.6" />
-      <line x1="50" y1="41" x2="68" y2="71" stroke="#a78bfa" stroke-width="0.6" />
-      <line x1="32" y1="71" x2="26" y2="90" stroke="#60a5fa" stroke-width="0.5" />
-      <line x1="68" y1="71" x2="74" y2="90" stroke="#a78bfa" stroke-width="0.5" />
-    </svg>
+    <!-- Futuristic Hexagonal Tile Backdrop -->
+    <div id="hex-bg" aria-hidden="true"></div>
 
-    <!-- Cabeza: Caos Cuántico / Átomo -->
-    <a class="bubble purple head" href="./Ondas%20q%20cream%20CAOS.html">
-      <span>CAOS y<br>ÁTOMO</span>
-      <small>Ondas 3D</small>
-    </a>
+    <!-- 3D WebGL Canvas Container -->
+    <div id="canvas-container"></div>
 
-    <!-- Torso: Láser y Ondas EM -->
-    <a class="bubble blue torso" href="./laserYondasEM.html">
-      <span>LÁSER vs<br>ONDA EM</span>
-      <small>Dualidad</small>
-    </a>
+    <!-- Minimalist Compact Top Header Overlay (safe on narrow mobile screens) -->
+    <header class="fixed top-0 left-0 right-0 z-10 pointer-events-none px-3 pt-3 sm:p-6 flex items-start justify-between gap-2">
+        <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-5 sm:py-3.5 max-w-[68%] sm:max-w-md pointer-events-auto">
+            <div class="flex items-center gap-2">
+                <span class="inline-block w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-300 shadow-[0_0_10px_#6ee7b7] shrink-0"></span>
+                <h1 class="text-sm sm:text-lg font-semibold tracking-tight text-white truncate">Bubble Man Portfolio</h1>
+            </div>
+            <p class="hidden sm:block text-xs sm:text-sm text-emerald-100/75 mt-1 leading-relaxed">
+                100 icosahedron nodes (1% &rarr; 100% light green). Drag to rotate, scroll/pinch to zoom, and hover or tap bubbles with <span class="text-orange-300 font-medium">orange cores</span> to open your apps.
+            </p>
+        </div>
 
-    <!-- Brazo y mano izquierda: Números Verdes -->
-    <a class="bubble green arm-l" href="./1%E2%86%9210es.html">
-      <span>1 → 10<br>(ES)</span>
-      <small>Cifras</small>
-    </a>
+        <!-- Live Stats Badge -->
+        <div class="glass-panel rounded-2xl px-2.5 py-2 sm:px-4 sm:py-2.5 text-[11px] sm:text-xs flex items-center gap-2 sm:gap-4 shrink-0 pointer-events-auto">
+            <div class="flex items-center gap-1 sm:gap-1.5">
+                <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-300"></span>
+                <span class="text-emerald-100/80"><strong id="stat-total" class="text-white">100</strong></span>
+            </div>
+            <div class="w-px h-3 bg-emerald-200/20"></div>
+            <div class="flex items-center gap-1 sm:gap-1.5">
+                <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-orange-300 shadow-[0_0_8px_#fdba74]"></span>
+                <span class="text-orange-100/80"><strong id="stat-linked" class="text-orange-300">0</strong></span>
+            </div>
+        </div>
+    </header>
 
-    <a class="bubble green hand-l" href="./3D_1%E2%86%9210.html">
-      <span>3D<br>1 → 10</span>
-      <small>Modelo</small>
-    </a>
+    <!-- Floating Node Detail & Link Card (fully visible on mobile & desktop) -->
+    <div id="node-card" class="node-card hidden-card">
+        <div class="glass-panel rounded-2xl p-3.5 sm:p-5 border border-orange-300/35">
+            <div class="flex items-start justify-between gap-2.5">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center flex-wrap gap-1.5 mb-1">
+                        <span id="card-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-400/15 text-emerald-200 border border-emerald-300/30 whitespace-nowrap">
+                            Node #1 &mdash; 1%
+                        </span>
+                        <span id="card-status" class="inline-flex items-center gap-1 text-[11px] font-medium text-orange-300 whitespace-nowrap">
+                            <span class="w-1.5 h-1.5 rounded-full bg-orange-300"></span>
+                            Linked
+                        </span>
+                    </div>
+                    <h2 id="card-title" class="text-sm sm:text-lg font-semibold text-white truncate">Project Title</h2>
+                    <p id="card-url" class="text-[11px] sm:text-xs text-emerald-100/60 truncate mt-0.5">filename.html</p>
+                </div>
+                <button id="card-close" type="button" aria-label="Close card" class="text-emerald-100/60 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/10 shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
 
-    <!-- Brazo y mano derecha: Cyphers Naranjas -->
-    <a class="bubble orange arm-r" href="./ciphers1to10.html">
-      <span>Ciphers<br>1–10</span>
-      <small>EN</small>
-    </a>
+            <!-- Action Row -->
+            <div class="mt-3 sm:mt-4 flex items-center gap-3">
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between text-[11px] text-emerald-100/65 mb-1">
+                        <span class="truncate">Orange Core Scale</span>
+                        <span id="card-percent" class="font-medium text-orange-200 ml-1">0%</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
+                        <div id="card-progress" class="h-full bg-gradient-to-r from-emerald-300 to-orange-300 rounded-full transition-all duration-300" style="width: 50%"></div>
+                    </div>
+                </div>
+                <a id="card-go-btn" href="#"
+                   class="inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-sm font-semibold text-slate-950 bg-gradient-to-r from-orange-300 to-amber-200 hover:from-orange-200 hover:to-amber-100 shadow-lg shadow-orange-500/20 active:scale-95 transition-all whitespace-nowrap shrink-0">
+                    Go
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/>
+                    </svg>
+                </a>
+            </div>
+        </div>
+    </div>
 
-    <a class="bubble orange hand-r" href="./cyphers0o.html">
-      <span>Cyphers<br>0o</span>
-      <small>Anillos</small>
-    </a>
+    <!-- Bottom-left Subtle Legend -->
+    <div class="fixed bottom-4 left-4 z-10 hidden sm:flex items-center gap-3 glass-panel rounded-xl px-3.5 py-2 text-[11px] text-emerald-100/65 pointer-events-none">
+        <span>1%</span>
+        <div class="w-24 h-2 rounded-full" style="background: linear-gradient(90deg, #f4fbf6 0%, #86efac 55%, #52e596 100%);"></div>
+        <span>100% Green</span>
+        <button id="reset-cam-btn" type="button" class="ml-2 pl-2 border-l border-white/15 text-emerald-200 hover:text-white pointer-events-auto cursor-pointer transition-colors">
+            Reset View
+        </button>
+    </div>
 
-    <!-- Pierna y pie izquierdo: Radio y Org -->
-    <a class="bubble blue leg-l" href="./ondasRadio.html">
-      <span>Ondas de<br>Radio</span>
-      <small>Esfera 3D</small>
-    </a>
+    <script>
+        /* =====================================================================
+         * REAL-WORLD PORTFOLIO LINKS CONFIGURATION
+         * ---------------------------------------------------------------------
+         * Add or edit any of your *.html files here (keys are nodes 1 to 100).
+         * - Every listed node receives a glowing light-orange inner sphere
+         *   scaled proportionally to (nodeIndex / 100).
+         * - Empty nodes remain translucent light-green icosahedrons.
+         * ===================================================================== */
+        const PORTFOLIO_LINKS = {
+            8:  { title: "3D One To Ten",      url: "3dOneToTen.html" },
+            18: { title: "Bindex",             url: "Bindex.html" },
+            28: { title: "Ondas q cream CAOS", url: "Ondas%20q%20cream%20CAOS.html" },
+            38: { title: "Ciphers 1 to 10",    url: "ciphers1to10.html" },
+            50: { title: "Cyphers 0o",         url: "cyphers0o.html" },
+            62: { title: "Laser y Ondas EM",   url: "laserYondasEM.html" },
+            74: { title: "Ondas de Radio",     url: "ondasRadio.html" },
+            86: { title: "One To Ten",         url: "oneToTen.html" },
+            98: { title: "Org Cyphers",        url: "orgcyphers.html" }
+        };
 
-    <a class="bubble green foot-l" href="./orgcyphers.html">
-      <span>Org<br>Cyphers</span>
-      <small>Original</small>
-    </a>
+        // Update linked count badge immediately
+        document.getElementById('stat-linked').textContent = Object.keys(PORTFOLIO_LINKS).length;
 
-    <!-- Pierna y pie derecho: Manuales -->
-    <a class="bubble purple leg-r" href="./cypher0o.md">
-      <span>Manual<br>0o</span>
-      <small>.md</small>
-    </a>
+        /* =====================================================================
+         * 1. SCENE, CAMERA, RENDERER & CONTROLS SETUP
+         * ===================================================================== */
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        // Transparent background so the glowing CSS/SVG hexagonal tile backdrop shows through
+        scene.fog = new THREE.FogExp2(0x050a09, 0.028);
 
-    <a class="bubble orange foot-r" href="./README.md">
-      <span>README</span>
-      <small>Proyecto</small>
-    </a>
-  </main>
+        const camera = new THREE.PerspectiveCamera(
+            45,
+            window.innerWidth / window.innerHeight,
+            0.1,
+            100
+        );
 
-  <footer>
-    Sistema NILDA · <a href="./LICENSE">LICENSE</a>
-  </footer>
+        // Compute responsive camera distance so Bubble Man fits comfortably on portrait phones & desktop
+        function getResponsiveCameraPos() {
+            const aspect = window.innerWidth / window.innerHeight;
+            if (aspect < 0.7) {
+                return new THREE.Vector3(0, 1.4, 21.5);
+            } else if (aspect < 1.0) {
+                return new THREE.Vector3(0, 1.5, 17.5);
+            }
+            return new THREE.Vector3(0, 1.8, 12.6);
+        }
+
+        const DEFAULT_CAM_POS = getResponsiveCameraPos();
+        camera.position.copy(DEFAULT_CAM_POS);
+
+        const renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            alpha: true,
+            powerPreference: 'high-performance'
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setClearColor(0x000000, 0);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        container.appendChild(renderer.domElement);
+
+        // OrbitControls for smooth rotation, zoom, and pan
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.target.set(0, 0.45, 0);
+        controls.minDistance = 4.2;
+        controls.maxDistance = 24;
+        controls.maxPolarAngle = Math.PI * 0.92;
+        controls.update();
+
+        /* =====================================================================
+         * 2. LIGHTING & 3D HEXAGONAL FLOOR TILES
+         * ===================================================================== */
+        const ambientLight = new THREE.AmbientLight(0xdcfce7, 0.72);
+        scene.add(ambientLight);
+
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+        keyLight.position.set(6, 10, 8);
+        scene.add(keyLight);
+
+        const rimLight = new THREE.DirectionalLight(0x6ee7b7, 0.85);
+        rimLight.position.set(-7, 5, -6);
+        scene.add(rimLight);
+
+        const warmFill = new THREE.PointLight(0xfdba74, 0.85, 18);
+        warmFill.position.set(0, -1, 5);
+        scene.add(warmFill);
+
+        // Build a crisp 3D hexagonal tile platform beneath Bubble Man
+        function createHexFloor() {
+            const hexGroup = new THREE.Group();
+            const hexRadius = 0.78;
+            const hexSpacing = 1.06;
+            const rings = 5;
+
+            const hexShape = new THREE.Shape();
+            for (let i = 0; i < 6; i++) {
+                const angle = (Math.PI / 3) * i + Math.PI / 6;
+                const x = Math.cos(angle) * hexRadius * 0.94;
+                const y = Math.sin(angle) * hexRadius * 0.94;
+                if (i === 0) hexShape.moveTo(x, y);
+                else hexShape.lineTo(x, y);
+            }
+            hexShape.closePath();
+
+            const hexGeo = new THREE.ShapeGeometry(hexShape);
+            const hexEdgesGeo = new THREE.EdgesGeometry(hexGeo);
+
+            const dx = Math.sqrt(3) * hexRadius * hexSpacing;
+            const dz = 1.5 * hexRadius * hexSpacing;
+
+            for (let q = -rings; q <= rings; q++) {
+                for (let r = -rings; r <= rings; r++) {
+                    if (Math.abs(q + r) > rings) continue;
+                    const x = dx * (q + r / 2);
+                    const z = dz * r;
+                    const dist = Math.hypot(x, z);
+                    const fade = Math.max(0.06, 1 - dist / (rings * 1.48));
+
+                    const tileMat = new THREE.MeshBasicMaterial({
+                        color: 0x0b1f19,
+                        transparent: true,
+                        opacity: 0.36 * fade,
+                        side: THREE.DoubleSide
+                    });
+                    const tile = new THREE.Mesh(hexGeo, tileMat);
+                    tile.rotation.x = -Math.PI / 2;
+                    tile.position.set(x, -4.35, z);
+                    hexGroup.add(tile);
+
+                    const edgeMat = new THREE.LineBasicMaterial({
+                        color: dist < 2.2 ? 0x6ee7b7 : 0x34d399,
+                        transparent: true,
+                        opacity: (dist < 2.2 ? 0.45 : 0.24) * fade
+                    });
+                    const edge = new THREE.LineSegments(hexEdgesGeo, edgeMat);
+                    edge.rotation.x = -Math.PI / 2;
+                    edge.position.set(x, -4.345, z);
+                    hexGroup.add(edge);
+                }
+            }
+            return hexGroup;
+        }
+        const hexFloor = createHexFloor();
+        scene.add(hexFloor);
+
+        // Soft ambient floating particles around the figure
+        const particleCount = 120;
+        const pGeo = new THREE.BufferGeometry();
+        const pPositions = new Float32Array(particleCount * 3);
+        for (let i = 0; i < particleCount; i++) {
+            pPositions[i * 3]     = (Math.random() - 0.5) * 18;
+            pPositions[i * 3 + 1] = (Math.random() - 0.5) * 14 + 0.5;
+            pPositions[i * 3 + 2] = (Math.random() - 0.5) * 18;
+        }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+        const pMat = new THREE.PointsMaterial({
+            color: 0x86efac,
+            size: 0.045,
+            transparent: true,
+            opacity: 0.38
+        });
+        const dustParticles = new THREE.Points(pGeo, pMat);
+        scene.add(dustParticles);
+
+        /* =====================================================================
+         * 3. GENERATE EXACTLY 100 POSITIONS IN A HUMANOID "BUBBLE MAN" SILHOUETTE
+         * ===================================================================== */
+        function seededRandom(seed) {
+            const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+            return x - Math.floor(x);
+        }
+
+        function generateBubbleManPositions() {
+            const positions = [];
+
+            // Head (14)
+            const headCenter = [0, 3.35, 0];
+            for (let i = 0; i < 14; i++) {
+                const phi = Math.acos(1 - 2 * (i + 0.5) / 14);
+                const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+                positions.push({
+                    x: headCenter[0] + 0.68 * Math.sin(phi) * Math.cos(theta),
+                    y: headCenter[1] + 0.78 * Math.cos(phi),
+                    z: headCenter[2] + 0.62 * Math.sin(phi) * Math.sin(theta),
+                    part: 'Head'
+                });
+            }
+
+            // Neck (4)
+            for (let i = 0; i < 4; i++) {
+                const angle = (i / 4) * Math.PI * 2 + 0.4;
+                positions.push({
+                    x: Math.cos(angle) * 0.22,
+                    y: 2.38 - (i % 2) * 0.16,
+                    z: Math.sin(angle) * 0.22,
+                    part: 'Neck'
+                });
+            }
+
+            // Torso / Chest (22)
+            for (let i = 0; i < 22; i++) {
+                const row = Math.floor(i / 5.5);
+                const t = row / 3;
+                const y = 1.95 - t * 1.65;
+                const width = 0.92 - t * 0.26;
+                const depth = 0.52 - t * 0.1;
+                const angle = i * 2.39996;
+                const ring = 0.65 + 0.35 * ((i % 3) / 2);
+                positions.push({
+                    x: Math.cos(angle) * width * ring,
+                    y: y + (seededRandom(i + 10) - 0.5) * 0.22,
+                    z: Math.sin(angle) * depth * ring,
+                    part: 'Torso'
+                });
+            }
+
+            // Pelvis / Hips (8)
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI * 2;
+                positions.push({
+                    x: Math.cos(angle) * 0.66,
+                    y: -0.15 + (i % 2 === 0 ? 0.14 : -0.18),
+                    z: Math.sin(angle) * 0.40,
+                    part: 'Pelvis'
+                });
+            }
+
+            const addLimb = (startX, startY, startZ, dx, dy, dz, count, jitter, part) => {
+                for (let i = 0; i < count; i++) {
+                    const t = i / (count - 1);
+                    const spread = (i % 2 === 0 ? 1 : -1) * jitter;
+                    positions.push({
+                        x: startX + dx * t + Math.sin(i * 1.9) * spread,
+                        y: startY + dy * t + Math.cos(i * 1.4) * (jitter * 0.4),
+                        z: startZ + dz * t + Math.cos(i * 2.1) * spread,
+                        part
+                    });
+                }
+            };
+
+            // Arms (13 each) and Legs (13 each)
+            addLimb(-1.18, 1.88, 0.02, -0.82, -2.55, 0.22, 13, 0.13, 'Left Arm');
+            addLimb( 1.18, 1.88, 0.02,  0.82, -2.55, 0.22, 13, 0.13, 'Right Arm');
+            addLimb(-0.52, -0.58, 0.0, -0.26, -3.45, 0.08, 13, 0.12, 'Left Leg');
+            addLimb( 0.52, -0.58, 0.0,  0.26, -3.45, 0.08, 13, 0.12, 'Right Leg');
+
+            return positions;
+        }
+
+        /* =====================================================================
+         * 4. BUILD THE 100 ICOSAHEDRON BUBBLES + LINKABLE ORANGE CORES
+         * ===================================================================== */
+        const bubbleManGroup = new THREE.Group();
+        scene.add(bubbleManGroup);
+
+        const bubbleMeshes = [];
+        const positions = generateBubbleManPositions();
+
+        const colorPaleStart = new THREE.Color(0xf4fbf6);  // 1% light green
+        const colorVibrantEnd = new THREE.Color(0x52e596); // 100% vibrant light green
+
+        positions.forEach((pos, idx) => {
+            const nodeNumber = idx + 1;
+            const percent = nodeNumber / 100;
+            const linkInfo = PORTFOLIO_LINKS[nodeNumber] || null;
+
+            const radius = 0.28 + seededRandom(nodeNumber * 3.1) * 0.13;
+            const detail = nodeNumber % 5 === 0 ? 1 : 0;
+            const bubbleColor = colorPaleStart.clone().lerp(colorVibrantEnd, percent);
+
+            const geo = new THREE.IcosahedronGeometry(radius, detail);
+            const mat = new THREE.MeshPhysicalMaterial({
+                color: bubbleColor,
+                transparent: true,
+                opacity: linkInfo ? 0.54 : 0.44 + percent * 0.22,
+                roughness: 0.18,
+                metalness: 0.05,
+                clearcoat: 0.85,
+                clearcoatRoughness: 0.2,
+                depthWrite: false
+            });
+
+            const bubble = new THREE.Mesh(geo, mat);
+            bubble.position.set(pos.x, pos.y, pos.z);
+            bubble.rotation.set(
+                seededRandom(nodeNumber * 7.3) * Math.PI,
+                seededRandom(nodeNumber * 11.7) * Math.PI,
+                seededRandom(nodeNumber * 5.9) * Math.PI
+            );
+
+            const wireGeo = new THREE.EdgesGeometry(geo);
+            const wireMat = new THREE.LineBasicMaterial({
+                color: linkInfo ? 0xffedd5 : 0xd1fae5,
+                transparent: true,
+                opacity: linkInfo ? 0.42 : 0.16
+            });
+            bubble.add(new THREE.LineSegments(wireGeo, wireMat));
+
+            // Glowing light orange inner sphere scaled proportionally to (nodeNumber / 100)
+            let coreMesh = null;
+            if (linkInfo) {
+                const minCoreRatio = 0.22;
+                const maxCoreRatio = 0.72;
+                const coreRadius = radius * (minCoreRatio + (maxCoreRatio - minCoreRatio) * percent);
+
+                const coreGeo = new THREE.SphereGeometry(coreRadius, 24, 24);
+                const coreMat = new THREE.MeshStandardMaterial({
+                    color: 0xffb36b,
+                    emissive: 0xff7b29,
+                    emissiveIntensity: 0.68 + percent * 0.45,
+                    roughness: 0.25,
+                    metalness: 0.1
+                });
+                coreMesh = new THREE.Mesh(coreGeo, coreMat);
+                bubble.add(coreMesh);
+            }
+
+            bubble.userData = {
+                nodeNumber,
+                percent,
+                percentLabel: `${nodeNumber}%`,
+                part: pos.part,
+                linkInfo,
+                baseScale: 1,
+                baseOpacity: mat.opacity,
+                coreMesh,
+                wireMat,
+                rotSpeedX: (seededRandom(nodeNumber * 2.3) - 0.5) * 0.004,
+                rotSpeedY: (seededRandom(nodeNumber * 4.7) - 0.5) * 0.005,
+                phase: seededRandom(nodeNumber * 9.1) * Math.PI * 2
+            };
+
+            bubbleManGroup.add(bubble);
+            bubbleMeshes.push(bubble);
+        });
+
+        /* =====================================================================
+         * 5. RAYCASTER INTERACTION (MOUSE HOVER, CLICK & MOBILE TOUCH/TAP)
+         * ===================================================================== */
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2(-999, -999);
+
+        let hoveredBubble = null;
+        let selectedBubble = null;
+        let pointerDownPos = { x: 0, y: 0 };
+
+        const nodeCard = document.getElementById('node-card');
+        const cardBadge = document.getElementById('card-badge');
+        const cardTitle = document.getElementById('card-title');
+        const cardUrl = document.getElementById('card-url');
+        const cardPercent = document.getElementById('card-percent');
+        const cardProgress = document.getElementById('card-progress');
+        const cardGoBtn = document.getElementById('card-go-btn');
+        const cardCloseBtn = document.getElementById('card-close');
+
+        function showCardForBubble(mesh) {
+            if (!mesh || !mesh.userData.linkInfo) return;
+            const d = mesh.userData;
+
+            cardBadge.textContent = `Node #${d.nodeNumber} — ${d.percentLabel}`;
+            cardTitle.textContent = d.linkInfo.title;
+            cardUrl.textContent = decodeURIComponent(d.linkInfo.url);
+            cardPercent.textContent = d.percentLabel;
+            cardProgress.style.width = `${d.nodeNumber}%`;
+            cardGoBtn.href = d.linkInfo.url;
+
+            nodeCard.classList.remove('hidden-card');
+            nodeCard.classList.add('visible-card');
+        }
+
+        function hideCard() {
+            nodeCard.classList.remove('visible-card');
+            nodeCard.classList.add('hidden-card');
+            if (selectedBubble) {
+                resetBubbleVisual(selectedBubble);
+                selectedBubble = null;
+            }
+        }
+
+        function highlightBubble(mesh) {
+            const d = mesh.userData;
+            mesh.scale.setScalar(1.24);
+            mesh.material.opacity = 0.84;
+            d.wireMat.opacity = 0.9;
+            if (d.coreMesh) {
+                d.coreMesh.material.emissiveIntensity = 1.5;
+            }
+        }
+
+        function resetBubbleVisual(mesh) {
+            if (!mesh) return;
+            const d = mesh.userData;
+            mesh.scale.setScalar(d.baseScale);
+            mesh.material.opacity = d.baseOpacity;
+            d.wireMat.opacity = d.linkInfo ? 0.42 : 0.16;
+            if (d.coreMesh) {
+                d.coreMesh.material.emissiveIntensity = 0.68 + d.percent * 0.45;
+            }
+        }
+
+        function updatePointerFromEvent(clientX, clientY) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        }
+
+        function getIntersectedLinkableBubble() {
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObjects(bubbleMeshes, false);
+            for (const hit of hits) {
+                if (hit.object.userData.linkInfo) {
+                    return hit.object;
+                }
+            }
+            return null;
+        }
+
+        renderer.domElement.addEventListener('pointermove', (e) => {
+            if (e.pointerType === 'touch') return;
+            updatePointerFromEvent(e.clientX, e.clientY);
+            const hit = getIntersectedLinkableBubble();
+
+            if (hit !== hoveredBubble) {
+                if (hoveredBubble && hoveredBubble !== selectedBubble) {
+                    resetBubbleVisual(hoveredBubble);
+                }
+                hoveredBubble = hit;
+                if (hoveredBubble) {
+                    renderer.domElement.style.cursor = 'pointer';
+                    highlightBubble(hoveredBubble);
+                    showCardForBubble(hoveredBubble);
+                } else {
+                    renderer.domElement.style.cursor = 'grab';
+                    if (!selectedBubble) {
+                        hideCard();
+                    }
+                }
+            }
+        });
+
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+
+        renderer.domElement.addEventListener('pointerup', (e) => {
+            const dx = e.clientX - pointerDownPos.x;
+            const dy = e.clientY - pointerDownPos.y;
+            if (Math.hypot(dx, dy) > 8) return;
+
+            updatePointerFromEvent(e.clientX, e.clientY);
+            const hit = getIntersectedLinkableBubble();
+
+            if (hit) {
+                if (selectedBubble && selectedBubble !== hit) {
+                    resetBubbleVisual(selectedBubble);
+                }
+                selectedBubble = hit;
+                highlightBubble(selectedBubble);
+                showCardForBubble(selectedBubble);
+            } else {
+                hideCard();
+            }
+        });
+
+        cardCloseBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            hideCard();
+        });
+
+        document.getElementById('reset-cam-btn').addEventListener('click', () => {
+            camera.position.copy(getResponsiveCameraPos());
+            controls.target.set(0, 0.45, 0);
+            controls.update();
+        });
+
+        /* =====================================================================
+         * 6. RESPONSIVE RESIZING & ANIMATION LOOP
+         * ===================================================================== */
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            camera.position.copy(getResponsiveCameraPos());
+            controls.target.set(0, 0.45, 0);
+            controls.update();
+        });
+
+        /* =====================================================================
+         * 6. RESPONSIVE RESIZING & ANIMATION LOOP
+         * ===================================================================== */
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsed = clock.getElapsedTime();
+
+            bubbleManGroup.position.y = Math.sin(elapsed * 0.9) * 0.14;
+            bubbleManGroup.rotation.y = Math.sin(elapsed * 0.25) * 0.08;
+
+            for (let i = 0; i < bubbleMeshes.length; i++) {
+                const mesh = bubbleMeshes[i];
+                const d = mesh.userData;
+                mesh.rotation.x += d.rotSpeedX;
+                mesh.rotation.y += d.rotSpeedY;
+
+                if (d.coreMesh && mesh !== hoveredBubble && mesh !== selectedBubble) {
+                    const pulse = 0.9 + Math.sin(elapsed * 2.2 + d.phase) * 0.1;
+                    d.coreMesh.scale.setScalar(pulse);
+                }
+            }
+
+            dustParticles.rotation.y = elapsed * 0.018;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            animate();
+        };
+    </script>
 </body>
 </html>
+```
