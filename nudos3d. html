@@ -1,0 +1,718 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador 3D de Nudos Matemáticos</title>
+    <!-- Tailwind CSS para interfaz moderna y responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls para Three.js r128 -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Fuente Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: #090d16;
+            color: #e2e8f0;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            outline: none;
+        }
+        /* Estilo personalizado para los sliders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 5px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.25);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        /* Scrollbar sutil para el panel en pantallas pequeñas */
+        .panel-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .panel-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden bg-slate-950">
+
+    <!-- Contenedor del Canvas 3D -->
+    <div id="canvas-container" class="absolute inset-0 w-full h-full"></div>
+
+    <!-- Barra superior izquierda: Título e indicador de modo -->
+    <div class="absolute top-4 left-4 z-20 pointer-events-none flex flex-col gap-1">
+        <div class="inline-flex items-center gap-2.5 bg-slate-900/75 backdrop-blur-md border border-slate-700/60 px-4 py-2 rounded-2xl shadow-xl">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse shadow-[0_0_8px_#38bdf8]"></span>
+            <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white">Laberinto de Nudos 3D</h1>
+        </div>
+        <div id="status-badge" class="inline-flex w-fit items-center bg-slate-900/60 backdrop-blur-md border border-slate-700/40 px-3 py-1 rounded-xl text-[11px] text-slate-300">
+            Modo: Vista Orbital Libre
+        </div>
+    </div>
+
+    <!-- Botón para colapsar/expandir el panel de control -->
+    <button id="toggle-panel-btn" class="absolute top-4 right-4 z-30 flex items-center gap-2 bg-slate-900/80 hover:bg-slate-800/90 backdrop-blur-md border border-slate-700/70 text-slate-100 px-3.5 py-2 rounded-xl shadow-lg transition-all text-xs font-medium cursor-pointer">
+        <svg id="toggle-icon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+        </svg>
+        <span id="toggle-text">Ocultar panel</span>
+    </button>
+
+    <!-- Panel lateral de controles -->
+    <aside id="control-panel" class="absolute top-16 right-4 z-20 w-[calc(100vw-2rem)] max-w-[310px] max-h-[calc(100vh-5.5rem)] overflow-y-auto panel-scroll bg-slate-900/82 backdrop-blur-xl border border-slate-700/60 rounded-2xl p-4 shadow-2xl transition-all duration-300 ease-in-out">
+        
+        <!-- Selector de Nudo -->
+        <div class="mb-4">
+            <label for="knot-select" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Tipo de Nudo</label>
+            <select id="knot-select" class="w-full bg-slate-800/90 border border-slate-600/70 text-slate-100 text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-500/70 cursor-pointer">
+                <option value="torus_2_3">Nudo Tórico Clásico (2, 3)</option>
+                <option value="torus_3_5" selected>Nudo Tórico Complejo (3, 5)</option>
+                <option value="torus_custom">Nudo Tórico Personalizado (p, q)</option>
+                <option value="figure_eight">Nudo en Ocho (4₁)</option>
+                <option value="lissajous">Nudo de Lissajous Complejo</option>
+                <option value="borromean">Anillos de Borromeo (Enlace 3D)</option>
+            </select>
+        </div>
+
+        <!-- Modo de Cámara (Orbital vs Recorrido/Laberinto) -->
+        <div class="mb-4">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Modo de Exploración</label>
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-950/60 p-1 rounded-xl border border-slate-800">
+                <button id="mode-orbit" class="py-1.5 px-2 rounded-lg text-xs font-medium transition-all bg-sky-500 text-white shadow-md cursor-pointer">
+                    Órbita 3D
+                </button>
+                <button id="mode-maze" class="py-1.5 px-2 rounded-lg text-xs font-medium transition-all text-slate-300 hover:text-white cursor-pointer">
+                    Recorrido / Laberinto
+                </button>
+            </div>
+        </div>
+
+        <!-- Parámetros p y q (para Nudo Tórico) -->
+        <div id="torus-params" class="mb-4 p-3 rounded-xl bg-slate-800/50 border border-slate-700/50 space-y-3">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-400">Parámetros Tóricos (p, q)</span>
+                <span id="pq-badge" class="text-[11px] font-mono bg-slate-900 px-2 py-0.5 rounded-md text-slate-200">(3, 5)</span>
+            </div>
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-300">Giros longitudinales (p)</span>
+                    <span id="val-p" class="font-mono text-sky-300">3</span>
+                </div>
+                <input id="slider-p" type="range" min="1" max="12" step="1" value="3">
+            </div>
+            <div>
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="text-slate-300">Giros transversales (q)</span>
+                    <span id="val-q" class="font-mono text-sky-300">5</span>
+                </div>
+                <input id="slider-q" type="range" min="1" max="15" step="1" value="5">
+            </div>
+        </div>
+
+        <!-- Velocidad del recorrido -->
+        <div class="mb-4">
+            <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Velocidad del recorrido</span>
+                <span id="val-speed" class="font-mono text-sky-300">1.0x</span>
+            </div>
+            <input id="slider-speed" type="range" min="0" max="3" step="0.1" value="1.0">
+        </div>
+
+        <!-- Grosor del tubo / cinta -->
+        <div class="mb-4">
+            <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-300 font-medium">Grosor del pasillo / cinta</span>
+                <span id="val-radius" class="font-mono text-sky-300">1.2</span>
+            </div>
+            <input id="slider-radius" type="range" min="0.4" max="2.6" step="0.1" value="1.2">
+        </div>
+
+        <!-- Estilo de geometría (Tubular vs Cinta plana) -->
+        <div class="mb-4">
+            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Perfil de la Estructura</label>
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-950/60 p-1 rounded-xl border border-slate-800">
+                <button id="style-tube" class="py-1.5 px-2 rounded-lg text-xs font-medium transition-all bg-slate-700 text-white shadow cursor-pointer">
+                    Tubular (Túnel)
+                </button>
+                <button id="style-ribbon" class="py-1.5 px-2 rounded-lg text-xs font-medium transition-all text-slate-300 hover:text-white cursor-pointer">
+                    Cinta plana
+                </button>
+            </div>
+        </div>
+
+        <!-- Opciones visuales (Wireframe y Auto-rotación) -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-700/60">
+            <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-xs text-slate-300">Modo malla (Wireframe)</span>
+                <input id="toggle-wireframe" type="checkbox" class="sr-only peer">
+                <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:bg-sky-500 relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+            </label>
+            <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-xs text-slate-300">Auto-rotar en órbita</span>
+                <input id="toggle-autorotate" type="checkbox" checked class="sr-only peer">
+                <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:bg-sky-500 relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+            </label>
+        </div>
+
+        <!-- Info rápida del nudo -->
+        <div class="mt-4 pt-3 border-t border-slate-700/60 text-[11px] text-slate-400 leading-relaxed" id="knot-description">
+            <strong class="text-slate-200">Nudo Tórico (3,5):</strong> Un clásico de 10 cruces que envuelve un toroide 3 veces longitudinalmente y 5 transversalmente. Ideal para perderse en sus cruces en 3D.
+        </div>
+    </aside>
+
+    <!-- Guía inferior discreta -->
+    <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden sm:flex items-center gap-4 bg-slate-900/65 backdrop-blur-md border border-slate-700/40 px-4 py-1.5 rounded-full text-[11px] text-slate-300">
+        <span>Arrastra para rotar</span>
+        <span class="text-slate-600">•</span>
+        <span>Rueda / pellizca para zoom</span>
+        <span class="text-slate-600">•</span>
+        <span>Prueba el modo <strong>Recorrido / Laberinto</strong> para viajar por la pista</span>
+    </div>
+
+    <script>
+        /**
+         * Variables globales de la escena Three.js y estado de la app
+         */
+        let scene, camera, renderer, controls;
+        let knotGroup;           // Contenedor de la malla(s) actual del nudo
+        let activeCurves = [];   // Curvas matemáticas para calcular el recorrido de cámara
+        let mazeProgress = 0;    // Progreso [0..1] en el modo recorrido
+        let travelerLight;       // Luz puntual que acompaña al viajero en el laberinto
+        let travelerMesh;        // Esfera luminosa visible en vista orbital
+        let starsMesh;           // Fondo estrellado sutil
+
+        const state = {
+            knotType: 'torus_3_5',
+            p: 3,
+            q: 5,
+            radius: 1.2,
+            speed: 1.0,
+            profile: 'tube',     // 'tube' | 'ribbon'
+            wireframe: false,
+            autoRotate: true,
+            viewMode: 'orbit',   // 'orbit' | 'maze'
+            panelOpen: true
+        };
+
+        const knotDescriptions = {
+            torus_2_3: '<strong class="text-slate-200">Nudo Tórico (2,3) / Trébol:</strong> El nudo no trivial más simple, con 3 cruces. Base perfecta para entender las transiciones entre niveles.',
+            torus_3_5: '<strong class="text-slate-200">Nudo Tórico (3,5):</strong> Un clásico de 10 cruces que envuelve un toroide 3 veces longitudinalmente y 5 transversalmente. Ideal como pista 3D.',
+            torus_custom: '<strong class="text-slate-200">Nudo Tórico (p,q):</strong> Ajusta libremente los giros <em>p</em> y <em>q</em> para crear desde trenzas simples hasta laberintos ultra densos.',
+            figure_eight: '<strong class="text-slate-200">Nudo en Ocho (4₁):</strong> Único nudo primo de 4 cruces. Es anfiquiral (igual a su imagen en el espejo) y muy simétrico.',
+            lissajous: '<strong class="text-slate-200">Nudo de Lissajous Complejo:</strong> Generado por oscilaciones armónicas en los ejes X, Y y Z con frecuencias desfasadas.',
+            borromean: '<strong class="text-slate-200">Anillos de Borromeo:</strong> Tres anillos enlazados en 3D donde ningún par está unido por sí solo, pero si quitas uno se separan los tres.'
+        };
+
+        /**
+         * Clases de curvas paramétricas personalizadas extendiendo THREE.Curve
+         */
+        class TorusKnotCurve extends THREE.Curve {
+            constructor(p, q, R = 10, r = 4.2) {
+                super();
+                this.p = p;
+                this.q = q;
+                this.R = R;
+                this.r = r;
+            }
+            getPoint(t, optionalTarget = new THREE.Vector3()) {
+                const phi = t * Math.PI * 2;
+                const p = this.p;
+                const q = this.q;
+                const cosQ = Math.cos(q * phi);
+                const sinQ = Math.sin(q * phi);
+                const cosP = Math.cos(p * phi);
+                const sinP = Math.sin(p * phi);
+
+                const radius = this.R + this.r * cosQ;
+                const x = radius * cosP;
+                const y = radius * sinP;
+                const z = this.r * sinQ;
+                return optionalTarget.set(x, z, y);
+            }
+        }
+
+        class FigureEightCurve extends THREE.Curve {
+            constructor(scale = 4.8) {
+                super();
+                this.scale = scale;
+            }
+            getPoint(t, optionalTarget = new THREE.Vector3()) {
+                const u = t * Math.PI * 2;
+                const x = (2 + Math.cos(2 * u)) * Math.cos(3 * u);
+                const y = (2 + Math.cos(2 * u)) * Math.sin(3 * u);
+                const z = Math.sin(4 * u) * 1.45;
+                return optionalTarget.set(x * this.scale, z * this.scale, y * this.scale);
+            }
+        }
+
+        class LissajousKnotCurve extends THREE.Curve {
+            constructor(scale = 11.5) {
+                super();
+                this.scale = scale;
+            }
+            getPoint(t, optionalTarget = new THREE.Vector3()) {
+                const u = t * Math.PI * 2;
+                // Frecuencias coprimas (3, 4, 7) con desfase para evitar auto-intersecciones
+                const x = Math.cos(3 * u + 0.7);
+                const y = Math.cos(4 * u + 0.2);
+                const z = Math.cos(7 * u);
+                return optionalTarget.set(x * this.scale, y * this.scale * 0.85, z * this.scale);
+            }
+        }
+
+        class BorromeanRingCurve extends THREE.Curve {
+            constructor(axis = 0, radius = 10, waveAmp = 3.2) {
+                super();
+                this.axis = axis;
+                this.radius = radius;
+                this.waveAmp = waveAmp;
+            }
+            getPoint(t, optionalTarget = new THREE.Vector3()) {
+                const u = t * Math.PI * 2;
+                const a = this.radius * Math.cos(u);
+                const b = this.radius * Math.sin(u) * 0.72;
+                const c = this.waveAmp * Math.sin(2 * u);
+                if (this.axis === 0) return optionalTarget.set(a, c, b);
+                if (this.axis === 1) return optionalTarget.set(b, a, c);
+                return optionalTarget.set(c, b, a);
+            }
+        }
+
+        /**
+         * Inicialización de la escena Three.js
+         */
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x090d16);
+            scene.fog = new THREE.FogExp2(0x090d16, 0.012);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 300);
+            camera.position.set(0, 18, 34);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+            container.appendChild(renderer.domElement);
+
+            // OrbitControls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.autoRotate = state.autoRotate;
+            controls.autoRotateSpeed = 0.75;
+            controls.maxDistance = 85;
+            controls.minDistance = 4;
+
+            // Iluminación ambiental + direccional + puntual de acento
+            const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.75);
+            scene.add(hemiLight);
+
+            const dirLight1 = new THREE.DirectionalLight(0x38bdf8, 1.3);
+            dirLight1.position.set(25, 35, 25);
+            scene.add(dirLight1);
+
+            const dirLight2 = new THREE.DirectionalLight(0xc084fc, 0.9);
+            dirLight2.position.set(-25, -20, -25);
+            scene.add(dirLight2);
+
+            // Rejilla de referencia sutil en el plano inferior
+            const gridHelper = new THREE.GridHelper(90, 30, 0x1e293b, 0x0f172a);
+            gridHelper.position.y = -18;
+            scene.add(gridHelper);
+
+            // Campo de estrellas sutiles para profundidad espacial
+            createStarfield();
+
+            // Grupo donde viven las mallas del nudo
+            knotGroup = new THREE.Group();
+            scene.add(knotGroup);
+
+            // Esfera y luz viajera que recorre el nudo
+            travelerLight = new THREE.PointLight(0xfbbf24, 2.2, 22);
+            scene.add(travelerLight);
+
+            const travelerGeo = new THREE.SphereGeometry(0.42, 16, 16);
+            const travelerMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+            travelerMesh = new THREE.Mesh(travelerGeo, travelerMat);
+            scene.add(travelerMesh);
+
+            // Construir el nudo inicial
+            buildKnot();
+
+            // Eventos de interfaz y redimensionamiento
+            bindUI();
+            window.addEventListener('resize', onWindowResize);
+
+            // Arrancar el bucle de animación
+            animate();
+        }
+
+        function createStarfield() {
+            const starCount = 700;
+            const positions = new Float32Array(starCount * 3);
+            for (let i = 0; i < starCount; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 180;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 180;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 180;
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({
+                color: 0x94a3b8,
+                size: 0.45,
+                transparent: true,
+                opacity: 0.55
+            });
+            starsMesh = new THREE.Points(geo, mat);
+            scene.add(starsMesh);
+        }
+
+        /**
+         * Genera una geometría de cinta plana (ribbon) a lo largo de una curva 3D
+         */
+        function createRibbonGeometry(curve, tubularSegments, width) {
+            const frames = curve.computeFrenetFrames(tubularSegments, true);
+            const positions = [];
+            const uvs = [];
+            const indices = [];
+
+            const halfW = width * 1.15;
+            const thickness = width * 0.22;
+
+            for (let i = 0; i <= tubularSegments; i++) {
+                const t = i / tubularSegments;
+                const p = curve.getPointAt(t);
+                const N = frames.normals[i];
+                const B = frames.binormals[i];
+
+                // 4 vértices por sección para dar grosor real a la cinta (visible desde dentro/fuera)
+                const v0 = p.clone().addScaledVector(B, -halfW).addScaledVector(N, thickness);
+                const v1 = p.clone().addScaledVector(B, halfW).addScaledVector(N, thickness);
+                const v2 = p.clone().addScaledVector(B, halfW).addScaledVector(N, -thickness);
+                const v3 = p.clone().addScaledVector(B, -halfW).addScaledVector(N, -thickness);
+
+                positions.push(v0.x, v0.y, v0.z, v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, v3.x, v3.y, v3.z);
+                uvs.push(t * 20, 0, t * 20, 1, t * 20, 2, t * 20, 3);
+            }
+
+            for (let i = 0; i < tubularSegments; i++) {
+                const a = i * 4;
+                const b = (i + 1) * 4;
+                for (let j = 0; j < 4; j++) {
+                    const jNext = (j + 1) % 4;
+                    indices.push(a + j, b + j, b + jNext);
+                    indices.push(a + j, b + jNext, a + jNext);
+                }
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+            geometry.setIndex(indices);
+            geometry.computeVertexNormals();
+            return geometry;
+        }
+
+        /**
+         * Construye y reemplaza el nudo 3D actual según el estado
+         */
+        function buildKnot() {
+            // Limpiar geometrías previas para evitar fugas de memoria
+            while (knotGroup.children.length > 0) {
+                const child = knotGroup.children[0];
+                if (child.geometry) child.geometry.dispose();
+                if (child.material) child.material.dispose();
+                knotGroup.remove(child);
+            }
+            activeCurves = [];
+
+            const colors = [0x0ea5e9, 0xa855f7, 0x10b981];
+
+            if (state.knotType === 'torus_2_3') {
+                activeCurves.push(new TorusKnotCurve(2, 3, 10, 4.2));
+            } else if (state.knotType === 'torus_3_5') {
+                activeCurves.push(new TorusKnotCurve(3, 5, 10.5, 4.4));
+            } else if (state.knotType === 'torus_custom') {
+                activeCurves.push(new TorusKnotCurve(state.p, state.q, 10.5, 4.4));
+            } else if (state.knotType === 'figure_eight') {
+                activeCurves.push(new FigureEightCurve(4.6));
+            } else if (state.knotType === 'lissajous') {
+                activeCurves.push(new LissajousKnotCurve(11.5));
+            } else if (state.knotType === 'borromean') {
+                activeCurves.push(new BorromeanRingCurve(0, 11, 3.4));
+                activeCurves.push(new BorromeanRingCurve(1, 11, 3.4));
+                activeCurves.push(new BorromeanRingCurve(2, 11, 3.4));
+            }
+
+            const segments = state.knotType === 'torus_custom' ? 420 : 320;
+            const radialSegments = state.profile === 'tube' ? 24 : 4;
+
+            activeCurves.forEach((curve, idx) => {
+                let geometry;
+                if (state.profile === 'tube') {
+                    geometry = new THREE.TubeGeometry(curve, segments, state.radius, radialSegments, true);
+                } else {
+                    geometry = createRibbonGeometry(curve, segments, state.radius);
+                }
+
+                const baseColor = colors[idx % colors.length];
+                const material = new THREE.MeshStandardMaterial({
+                    color: baseColor,
+                    emissive: baseColor,
+                    emissiveIntensity: state.viewMode === 'maze' ? 0.25 : 0.12,
+                    metalness: 0.45,
+                    roughness: 0.28,
+                    wireframe: state.wireframe,
+                    side: THREE.DoubleSide // Importante para poder ver el interior del laberinto
+                });
+
+                const mesh = new THREE.Mesh(geometry, material);
+                knotGroup.add(mesh);
+
+                // Añadir líneas de neón sutiles en modo sólido para acentuar la sensación de pista/laberinto
+                if (!state.wireframe && state.profile === 'tube') {
+                    const wireMat = new THREE.MeshBasicMaterial({
+                        color: 0xffffff,
+                        wireframe: true,
+                        transparent: true,
+                        opacity: 0.08
+                    });
+                    const wireOverlay = new THREE.Mesh(geometry, wireMat);
+                    knotGroup.add(wireOverlay);
+                }
+            });
+
+            // Actualizar descripción en el panel
+            document.getElementById('knot-description').innerHTML = knotDescriptions[state.knotType] || '';
+        }
+
+        /**
+         * Actualización de la interfaz y enlace de eventos
+         */
+        function bindUI() {
+            const knotSelect = document.getElementById('knot-select');
+            const sliderP = document.getElementById('slider-p');
+            const sliderQ = document.getElementById('slider-q');
+            const sliderSpeed = document.getElementById('slider-speed');
+            const sliderRadius = document.getElementById('slider-radius');
+            const modeOrbitBtn = document.getElementById('mode-orbit');
+            const modeMazeBtn = document.getElementById('mode-maze');
+            const styleTubeBtn = document.getElementById('style-tube');
+            const styleRibbonBtn = document.getElementById('style-ribbon');
+            const toggleWireframe = document.getElementById('toggle-wireframe');
+            const toggleAutoRotate = document.getElementById('toggle-autorotate');
+            const togglePanelBtn = document.getElementById('toggle-panel-btn');
+            const controlPanel = document.getElementById('control-panel');
+            const toggleText = document.getElementById('toggle-text');
+            const pqBadge = document.getElementById('pq-badge');
+            const valP = document.getElementById('val-p');
+            const valQ = document.getElementById('val-q');
+
+            const syncPQDisplay = () => {
+                valP.textContent = state.p;
+                valQ.textContent = state.q;
+                pqBadge.textContent = `(${state.p}, ${state.q})`;
+            };
+
+            knotSelect.addEventListener('change', (e) => {
+                state.knotType = e.target.value;
+                if (state.knotType === 'torus_2_3') {
+                    state.p = 2; state.q = 3;
+                    sliderP.value = 2; sliderQ.value = 3;
+                    syncPQDisplay();
+                } else if (state.knotType === 'torus_3_5') {
+                    state.p = 3; state.q = 5;
+                    sliderP.value = 3; sliderQ.value = 5;
+                    syncPQDisplay();
+                }
+                mazeProgress = 0;
+                buildKnot();
+            });
+
+            sliderP.addEventListener('input', (e) => {
+                state.p = parseInt(e.target.value, 10);
+                state.knotType = 'torus_custom';
+                knotSelect.value = 'torus_custom';
+                syncPQDisplay();
+                buildKnot();
+            });
+
+            sliderQ.addEventListener('input', (e) => {
+                state.q = parseInt(e.target.value, 10);
+                state.knotType = 'torus_custom';
+                knotSelect.value = 'torus_custom';
+                syncPQDisplay();
+                buildKnot();
+            });
+
+            sliderSpeed.addEventListener('input', (e) => {
+                state.speed = parseFloat(e.target.value);
+                document.getElementById('val-speed').textContent = `${state.speed.toFixed(1)}x`;
+            });
+
+            sliderRadius.addEventListener('input', (e) => {
+                state.radius = parseFloat(e.target.value);
+                document.getElementById('val-radius').textContent = state.radius.toFixed(1);
+                buildKnot();
+            });
+
+            const setViewMode = (mode) => {
+                state.viewMode = mode;
+                const badge = document.getElementById('status-badge');
+                if (mode === 'orbit') {
+                    modeOrbitBtn.className = 'py-1.5 px-2 rounded-lg text-xs font-medium transition-all bg-sky-500 text-white shadow-md cursor-pointer';
+                    modeMazeBtn.className = 'py-1.5 px-2 rounded-lg text-xs font-medium transition-all text-slate-300 hover:text-white cursor-pointer';
+                    controls.enabled = true;
+                    controls.autoRotate = state.autoRotate;
+                    travelerMesh.visible = true;
+                    camera.position.set(0, 18, 34);
+                    controls.target.set(0, 0, 0);
+                    controls.update();
+                    badge.textContent = 'Modo: Vista Orbital Libre';
+                } else {
+                    modeMazeBtn.className = 'py-1.5 px-2 rounded-lg text-xs font-medium transition-all bg-sky-500 text-white shadow-md cursor-pointer';
+                    modeOrbitBtn.className = 'py-1.5 px-2 rounded-lg text-xs font-medium transition-all text-slate-300 hover:text-white cursor-pointer';
+                    controls.enabled = false;
+                    controls.autoRotate = false;
+                    travelerMesh.visible = false;
+                    badge.textContent = 'Modo: Recorrido en Primera Persona (Laberinto)';
+                }
+                buildKnot();
+            };
+
+            modeOrbitBtn.addEventListener('click', () => setViewMode('orbit'));
+            modeMazeBtn.addEventListener('click', () => setViewMode('maze'));
+
+            styleTubeBtn.addEventListener('click', () => {
+                state.profile = 'tube';
+                styleTubeBtn.className = 'py-1.5 px-2 rounded-lg text-xs font-medium transition-all bg-slate-700 text-white shadow cursor-pointer';
+                styleRibbonBtn.className = 'py-1.5 px-2 rounded-lg text-xs font-medium transition-all text-slate-300 hover:text-white cursor-pointer';
+                buildKnot();
+            });
+
+            styleRibbonBtn.addEventListener('click', () => {
+                state.profile = 'ribbon';
+                styleRibbonBtn.className = 'py-1.5 px-2 rounded-lg text-xs font-medium transition-all bg-slate-700 text-white shadow cursor-pointer';
+                styleTubeBtn.className = 'py-1.5 px-2 rounded-lg text-xs font-medium transition-all text-slate-300 hover:text-white cursor-pointer';
+                buildKnot();
+            });
+
+            toggleWireframe.addEventListener('change', (e) => {
+                state.wireframe = e.target.checked;
+                buildKnot();
+            });
+
+            toggleAutoRotate.addEventListener('change', (e) => {
+                state.autoRotate = e.target.checked;
+                if (state.viewMode === 'orbit') {
+                    controls.autoRotate = state.autoRotate;
+                }
+            });
+
+            togglePanelBtn.addEventListener('click', () => {
+                state.panelOpen = !state.panelOpen;
+                if (state.panelOpen) {
+                    controlPanel.classList.remove('opacity-0', 'translate-x-4', 'pointer-events-none');
+                    toggleText.textContent = 'Ocultar panel';
+                } else {
+                    controlPanel.classList.add('opacity-0', 'translate-x-4', 'pointer-events-none');
+                    toggleText.textContent = 'Controles';
+                }
+            });
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        /**
+         * Bucle principal de animación
+         */
+        let lastTime = performance.now();
+
+        function animate(now = performance.now()) {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+
+            // Avanzar el viajero a lo largo de la curva principal
+            if (activeCurves.length > 0) {
+                const curve = activeCurves[0];
+                mazeProgress = (mazeProgress + dt * 0.045 * state.speed) % 1;
+
+                const pos = curve.getPointAt(mazeProgress);
+                const lookAtT = (mazeProgress + 0.015) % 1;
+                const lookAtPos = curve.getPointAt(lookAtT);
+
+                travelerLight.position.copy(pos);
+                travelerMesh.position.copy(pos);
+
+                if (state.viewMode === 'maze') {
+                    // Posicionar cámara en primera persona a lo largo de la pista/cinta
+                    if (state.profile === 'ribbon') {
+                        const tangent = curve.getTangentAt(mazeProgress).normalize();
+                        const upOffset = new THREE.Vector3(0, 1, 0);
+                        camera.position.copy(pos).addScaledVector(upOffset, state.radius * 0.65);
+                        camera.lookAt(lookAtPos.clone().addScaledVector(upOffset, state.radius * 0.45));
+                    } else {
+                        // Dentro del túnel tubular
+                        camera.position.copy(pos);
+                        camera.lookAt(lookAtPos);
+                    }
+                }
+            }
+
+            if (state.viewMode === 'orbit') {
+                controls.update();
+            }
+
+            if (starsMesh) {
+                starsMesh.rotation.y += dt * 0.015;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Iniciar tras la carga de la ventana
+        window.onload = function () {
+            init();
+        };
+    </script>
+</body>
+</html>
+```
